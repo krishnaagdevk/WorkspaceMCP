@@ -138,6 +138,14 @@
         "title": "WorkspaceMCP: Copy agent instructions"
       },
       {
+        "command": "workspacemcp.sendProblemsToChat",
+        "title": "WorkspaceMCP: Send Problems to Chat (Gemini / ChatGPT)"
+      },
+      {
+        "command": "workspacemcp.sendTerminalToChat",
+        "title": "WorkspaceMCP: Send Terminal Output to Chat (Gemini / ChatGPT)"
+      },
+      {
         "command": "workspacemcp.restart",
         "title": "WorkspaceMCP: Restart"
       },
@@ -345,6 +353,12 @@
           "group": "navigation"
         }
       ],
+      "terminal/context": [
+        {
+          "command": "workspacemcp.sendTerminalToChat",
+          "group": "9_workspacemcp"
+        }
+      ],
       "explorer/context": [
         {
           "command": "workspacemcp.history.showForFile",
@@ -358,6 +372,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "workspacemcp.sendProblemsToChat",
+          "when": "view == workbench.panel.markers.view",
+          "group": "navigation@9"
+        },
         {
           "command": "workspacemcp.openInEditor",
           "when": "view == workspacemcp.sidebar",

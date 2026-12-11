@@ -130,17 +130,21 @@ export class PermissionManager {
     return this.toolPermissions.isBlocked(toolName);
   }
 
+  /** Turbo = legacy flag OR autonomy full/unrestricted. Must match ConnectionService.isTurboMode. */
   isTurboMode(): boolean {
-    return vscode.workspace.getConfiguration("workspacemcp").get<boolean>("turboMode", false);
+    const cfg = vscode.workspace.getConfiguration("workspacemcp");
+    const autonomy = cfg.get<AutonomyLevel>("autonomy", "ask");
+    return (
+      autonomy === "full" || autonomy === "unrestricted" || cfg.get<boolean>("turboMode", false)
+    );
   }
 
   private getAutonomyLevel(): AutonomyLevel {
-    const cfg = vscode.workspace.getConfiguration("workspacemcp");
-    const autonomy = cfg.get<AutonomyLevel>("autonomy", "ask");
-    if (autonomy === "ask" && this.isTurboMode()) {
-      return "full";
+    // Turbo ON = never prompt. Turbo OFF = honor the configured level (ask/workspace-auto).
+    if (this.isTurboMode()) {
+      return "unrestricted";
     }
-    return autonomy;
+    return vscode.workspace.getConfiguration("workspacemcp").get<AutonomyLevel>("autonomy", "ask");
   }
 
   private checkPolicy(
@@ -383,7 +387,7 @@ export class PermissionManager {
         payload: patchHash,
       },
       async (remainingMs) => {
-        if (!highRisk) {
+        if (!highRisk || this.isTurboMode()) {
           const fast = this.checkPolicy("apply_patch", operations[0]?.path ?? "(patch)");
           if (fast !== "prompt") {
             return fast;
@@ -942,7 +946,7 @@ export class PermissionManager {
       async (remainingMs) => {
         const client = this.clientLabel();
         const key = `${client}::${port}`;
-        if (this.allowedLocalPorts.has(key)) {
+        if (this.isTurboMode() || this.allowedLocalPorts.has(key)) {
           return "allow";
         }
         const choice = await this.showPromptWithTimeout(
@@ -1207,6 +1211,13 @@ export class PermissionManager {
     },
     fn: (remainingMs: number) => Promise<T>,
   ): Promise<T> {
+    // Turbo never prompts, so there is nothing to serialize. Skipping the shared approval queue
+    // lets several clients (Grok + Gemini + ...) work in parallel instead of waiting on each other
+    // (or timing out behind another client's pending prompt).
+    if (this.isTurboMode()) {
+      return fn(this.approvalTimeoutMs());
+    }
+
     const client = this.clientLabel();
     const dedupeKey = createHash("sha256")
       .update(

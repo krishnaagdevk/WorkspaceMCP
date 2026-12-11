@@ -2424,19 +2424,20 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
               : ""
           }
           <div class="btn-grid-2x2">
-            <button class="primary" data-action="copyEndpoint" title="Copy MCP Endpoint" ${!endpointUrl ? "disabled" : ""}>
+            <button class="primary" data-action="copyEndpoint" title="Copy MCP Endpoint (Gemini Web / OAuth)" ${!endpointUrl ? "disabled" : ""}>
               <span class="btn-icon" aria-hidden="true">⎘</span> Copy Endpoint
             </button>
-            <button class="primary" data-action="copyAuthenticatedEndpoint" title="Copy MCP Endpoint with Auth Token" ${!endpointUrl ? "disabled" : ""}>
-              Copy URL + Token
+            <button class="primary" data-action="copyAuthenticatedEndpoint" title="Required for ChatGPT &amp; Claude (includes ?access_token=...)" ${!endpointUrl ? "disabled" : ""}>
+              Copy URL + Token (ChatGPT / Claude)
             </button>
-            <button class="secondary" data-action="copyAuthToken" title="Copy Auth Token only" ${!endpointUrl ? "disabled" : ""}>
+            <button class="secondary" data-action="copyAuthToken" title="Copy Auth Token only (local_...)" ${!endpointUrl ? "disabled" : ""}>
               Copy Auth Token
             </button>
             <button class="secondary" data-action="copySetupPrompt" title="Copy starter prompt (contains no token)" ${!endpointUrl ? "disabled" : ""}>
               Starter Prompt
             </button>
           </div>
+          <p class="helper-text" style="margin: 8px 0 0 0;"><strong>ChatGPT &amp; Claude:</strong> must use <strong>Copy URL + Token</strong>; if prompted again for a token, paste <strong>Copy Auth Token</strong>.</p>
         </div>
 
         <div class="endpoint-card">
@@ -2461,8 +2462,8 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
           </div>
 
           <div class="client-pane" data-client-pane="claude-web">
-            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyAuthenticatedEndpoint" ${!endpointUrl ? "disabled" : ""}>Copy URL with Token</button>
-            <p class="helper-text" style="margin:0;">Requires <strong>Public</strong> mode. Add a remote MCP connector with <strong>No sign-in</strong> and paste the URL with token.</p>
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyAuthenticatedEndpoint" ${!endpointUrl ? "disabled" : ""}>Copy URL + Token (Required)</button>
+            <p class="helper-text" style="margin:0;">Requires <strong>Public</strong> mode. ChatGPT &amp; Claude must use <strong>Copy URL + Token</strong> (with <code>?access_token=local_…</code>). If ChatGPT asks for the token again, paste <strong>Copy Auth Token</strong>.</p>
           </div>
 
           <div class="client-pane" data-client-pane="gemini-cli">

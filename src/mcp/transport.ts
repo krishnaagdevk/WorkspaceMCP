@@ -41,6 +41,18 @@ export interface OriginCheckOptions {
   allowedOrigins?: string[];
 }
 
+/** Hosted chat UIs that legitimately call MCP; the auth token is still required for every request. */
+const KNOWN_CHAT_HOSTS = [
+  "chatgpt.com",
+  "chat.openai.com",
+  "gemini.google.com",
+  "grok.com",
+  "x.ai",
+  "claude.ai",
+  "kimi.com",
+  "kimi.moonshot.cn",
+];
+
 export function isAllowedOrigin(req: IncomingMessage, options?: OriginCheckOptions): boolean {
   const origin = req.headers.origin;
   if (!origin) {
@@ -59,6 +71,9 @@ export function isAllowedOrigin(req: IncomingMessage, options?: OriginCheckOptio
     host === "[::1]" ||
     host.endsWith(".localhost")
   ) {
+    return true;
+  }
+  if (KNOWN_CHAT_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
     return true;
   }
   if (options?.tunnelHost) {

@@ -338,6 +338,14 @@ function registerCommands(context: vscode.ExtensionContext): void {
         await openAuditLogPanel(appServices!.audit);
       }),
     ),
+    vscode.commands.registerCommand("workspacemcp.sendProblemsToChat", async () => {
+      const { sendProblemsToChat } = await import("./ui/shareToChat.js");
+      await sendProblemsToChat();
+    }),
+    vscode.commands.registerCommand("workspacemcp.sendTerminalToChat", async () => {
+      const { sendTerminalToChat } = await import("./ui/shareToChat.js");
+      await sendTerminalToChat();
+    }),
     vscode.commands.registerCommand("workspacemcp.copyAgentInstructions", async () => {
       const { listAgentTemplates } = await import("./context/agentTemplates.js");
       const templates = listAgentTemplates();
