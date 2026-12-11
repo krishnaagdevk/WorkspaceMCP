@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs/promises";
+import * as fsSync from "node:fs";
 import * as path from "node:path";
 import { spawn } from "node:child_process";
 import type { PublicTunnelProvider } from "../tunnel/types.js";
@@ -7,6 +8,7 @@ import type { HubDaemonConfig } from "./hubDaemon.js";
 import {
   defaultHubBaseDir,
   getOrCreateHubSecret,
+  hubLockPath,
   isProcessAlive,
   readHubRegistry,
   type HubProcessInfo,
@@ -103,10 +105,33 @@ export async function syncHubAuth(
   }
 }
 
+const EXITED_GRACE_MS = 3_000;
+
+async function readLogTail(baseDir: string, lines = 8): Promise<string> {
+  try {
+    const text = await fs.readFile(path.join(baseDir, "hub-daemon.log"), "utf8");
+    return text.trim().split(/\r?\n/).slice(-lines).join(" | ");
+  } catch {
+    return "";
+  }
+}
+
+async function waitForExit(pid: number, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!isProcessAlive(pid)) {
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return !isProcessAlive(pid);
+}
+
 async function waitForRunningHub(
   baseDir: string,
   requirePublicUrl: boolean,
   timeoutMs: number,
+  childExitedAt: () => number | undefined = () => undefined,
 ): Promise<HubProcessInfo | undefined> {
   const deadline = Date.now() + timeoutMs;
   const errFile = path.join(baseDir, "hub-last-error.txt");
@@ -128,6 +153,14 @@ async function waitForRunningHub(
       if (err instanceof Error && !("code" in err)) {
         throw err;
       }
+    }
+    // Our daemon exited and no healthy hub appeared: fail fast with its log instead of waiting out the timeout.
+    const exitedAt = childExitedAt();
+    if (exitedAt !== undefined && Date.now() - exitedAt > EXITED_GRACE_MS) {
+      const tail = await readLogTail(baseDir);
+      throw new Error(
+        `Hub process exited before it was ready${tail ? ` (${tail})` : " (another Hub may still be shutting down)"}.`,
+      );
     }
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -152,17 +185,28 @@ export async function ensureHubRunning(options: EnsureHubOptions): Promise<HubCo
           hubSecret,
         };
       }
-      // Config changed: ask existing Hub to shut down and start a fresh one
+      // Config changed: ask the existing Hub to shut down, and make sure it is really gone before
+      // spawning a new one (a new daemon exits silently if the old one still holds the lock).
+      const oldPid = existingReg.hub.pid;
       try {
         await fetch(`http://127.0.0.1:${existingReg.hub.port}/_hub/shutdown`, {
           method: "POST",
           headers: { "x-workspacemcp-hub-secret": hubSecret },
           signal: AbortSignal.timeout(2_000),
         });
-        await new Promise((r) => setTimeout(r, 400));
       } catch {
-        // ignore and proceed to spawn
+        // ignore and fall through to the wait / force-stop below
       }
+      if (!(await waitForExit(oldPid, 5_000))) {
+        // Verified ours via the authenticated health probe above, so a forced stop is safe.
+        try {
+          process.kill(oldPid);
+        } catch {
+          // already gone
+        }
+        await waitForExit(oldPid, 2_000);
+      }
+      await fs.unlink(hubLockPath(baseDir)).catch(() => undefined);
     }
   }
 
@@ -196,23 +240,41 @@ export async function ensureHubRunning(options: EnsureHubOptions): Promise<HubCo
   });
 
   const daemonScript = path.join(options.extensionPath, "dist", "hubDaemon.js");
+  // Keep the daemon's output so a failed start can say why (ngrok error, crash, lock held...).
+  const logPath = path.join(baseDir, "hub-daemon.log");
+  const logFd = fsSync.openSync(logPath, "w");
   const child = spawn(process.execPath, [daemonScript], {
     detached: true,
-    stdio: "ignore",
+    stdio: ["ignore", logFd, logFd],
     env: {
       ...process.env,
       WORKSPACEMCP_HUB_CONFIG_PATH: daemonConfigPath,
+      // process.execPath is the editor binary; make sure it runs the script as plain Node.
+      ELECTRON_RUN_AS_NODE: "1",
     },
     windowsHide: true,
   });
+  let exitedAt: number | undefined;
+  child.once("exit", () => {
+    exitedAt = Date.now();
+  });
   child.unref();
+  fsSync.closeSync(logFd);
 
   const needsPublic =
     options.publicEnabled &&
     (options.publicProvider === "cloudflare" || Boolean(options.ngrokAuthtoken?.trim()));
-  const started = await waitForRunningHub(baseDir, needsPublic, needsPublic ? 35_000 : 10_000);
+  const started = await waitForRunningHub(
+    baseDir,
+    needsPublic,
+    needsPublic ? 35_000 : 10_000,
+    () => exitedAt,
+  );
   if (!started) {
-    throw new Error("WorkspaceMCP Hub failed to start within timeout.");
+    const tail = await readLogTail(baseDir);
+    throw new Error(
+      `WorkspaceMCP Hub failed to start within timeout${tail ? ` (daemon log: ${tail})` : ""}.`,
+    );
   }
 
   return {

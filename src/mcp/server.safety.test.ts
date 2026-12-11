@@ -1,4 +1,5 @@
 import * as assert from "node:assert/strict";
+import * as http from "node:http";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, describe, it } from "node:test";
@@ -188,6 +189,30 @@ describe("MCP server safety smoke tests", () => {
 
     assert.equal(harness.prompts().length, 2);
     assert.notEqual(Boolean(r1.isError), Boolean(r2.isError));
+  });
+
+  it("accepts browser requests from the public tunnel host only after it is registered", async () => {
+    harness = await McpTestHarness.create({ toolProfile: "core" });
+    const status = (): Promise<number> =>
+      new Promise((resolve, reject) => {
+        const req = http.request(
+          {
+            host: "127.0.0.1",
+            port: harness!.port,
+            path: "/healthz",
+            headers: { Origin: "https://demo.ngrok-free.app" },
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          },
+        );
+        req.on("error", reject);
+        req.end();
+      });
+    assert.equal(await status(), 403);
+    harness.setTunnelHost("demo.ngrok-free.app");
+    assert.equal(await status(), 200);
   });
 
   it("serves exactly 17 tools under 17,000 bytes on /mcp/lite with checkpoints", async () => {

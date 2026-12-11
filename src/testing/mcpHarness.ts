@@ -82,6 +82,10 @@ export class McpTestHarness {
     this.url = `http://127.0.0.1:${server.port}/mcp`;
   }
 
+  setTunnelHost(host: string | undefined): void {
+    this.server.setTunnelHost(host);
+  }
+
   static async create(options: McpHarnessOptions = {}): Promise<McpTestHarness> {
     resetVscodeTestState();
     PermissionManager.resetForTests();

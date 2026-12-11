@@ -61,6 +61,8 @@ export interface McpSessionSummary {
 export interface McpHttpServerHandle {
   port: number;
   listSessions(): McpSessionSummary[];
+  /** Tells the Origin check which public tunnel hostname is legitimate (set after the tunnel starts). */
+  setTunnelHost(host: string | undefined): void;
   stop(): Promise<void>;
 }
 
@@ -173,6 +175,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
     log.info("MCP authentication is DISABLED (workspacemcp.mcp.requireAuth = false).");
   }
   const sessions = new Map<string, SessionEntry>();
+  let tunnelHost = options.tunnelHost;
   const workspace = services.workspace;
   let lastPrimaryUrlWarningDay = "";
   const idempotency = new IdempotencyStore();
@@ -182,15 +185,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
     auth,
     requireAuth,
     log,
-    confirmConsent: async ({ clientName, redirectHost }) => {
-      const choice = await vscode.window.showWarningMessage(
-        `Connect ${clientName}? It will send the sign-in code to ${redirectHost}. Only continue if you just started this connection.`,
-        { modal: true },
-        "Connect",
-        "Deny",
-      );
-      return choice === "Connect";
-    },
+    // No VS Code pop-up: entering the WorkspaceMCP token on the sign-in page is the consent.
     onAuthChanged: options.onAuthChanged,
   });
 
@@ -642,7 +637,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       }
     })();
     const originOptions = {
-      tunnelHost: options.tunnelHost,
+      tunnelHost,
       allowedOrigins: options.allowedOrigins ?? cfgAllowedOrigins,
     };
     if (!isAllowedOrigin(req, originOptions)) {
@@ -974,6 +969,9 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
 
   return {
     port,
+    setTunnelHost(host) {
+      tunnelHost = host;
+    },
     listSessions() {
       return [...sessions.entries()].map(([sessionId, entry]) => ({
         sessionId,

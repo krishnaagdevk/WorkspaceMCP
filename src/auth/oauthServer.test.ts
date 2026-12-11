@@ -116,6 +116,8 @@ describe("McpOAuthHandler", () => {
       assert.equal(authGet.status, 200);
       const html = await authGet.text();
       assert(html.includes("Authorize WorkspaceMCP"));
+      assert(html.includes('id="toggle-token"'), "token field has a show/hide toggle");
+      assert(html.includes("formnovalidate"), "Deny must work without entering a token");
 
       const badPost = await fetch(`${baseUrl}/oauth/authorize`, {
         method: "POST",

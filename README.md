@@ -65,7 +65,7 @@ Treat the MCP token like a password—especially in URLs (history, logs, screens
 
 ### Public HTTPS tunnels
 
-Enable **`workspacemcp.ngrok.enabled`** when you need a URL reachable from the internet (typical for Claude/ChatGPT remote MCP).
+**Public tunnels are on by default** (`workspacemcp.ngrok.enabled`), so Claude, ChatGPT, Gemini and other web chats can reach WorkspaceMCP. On start it tries **ngrok first** (needs an authtoken), then falls back to a **Cloudflare quick tunnel** (no account needed, needs `cloudflared`), and only uses localhost if both fail, telling you why. Set `workspacemcp.public.provider` to `cloudflare` to prefer Cloudflare, or turn the setting off for localhost-only use.
 
 **ngrok (default provider)**
 
@@ -235,7 +235,7 @@ Status bar shows **WorkspaceMCP: Local** (localhost) or **Connected** (public tu
 | Setting                                             | Default | Meaning                                                                               |
 | --------------------------------------------------- | ------- | ------------------------------------------------------------------------------------- |
 | `workspacemcp.mcp.requireAuth`                      | `true`  | Require MCP token on `/mcp`.                                                          |
-| `workspacemcp.ngrok.enabled`                        | `false` | When `true`, expose MCP via ngrok or Cloudflare (see `workspacemcp.public.provider`). |
+| `workspacemcp.ngrok.enabled`                        | `true`  | Expose MCP via ngrok, falling back to Cloudflare (see `workspacemcp.public.provider`); localhost if both fail. |
 | `workspacemcp.mcp.port`                             | `0`     | Local port (`0` = automatic).                                                         |
 | `workspacemcp.maxReadFileSize` / `maxWriteFileSize` | 5 MiB   | File tool limits.                                                                     |
 | `workspacemcp.execution.defaultCommandTimeoutMs`    | 120000  | Default `run_command` timeout.                                                        |

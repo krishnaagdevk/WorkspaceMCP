@@ -64,4 +64,21 @@ describe("evaluateAutonomyPolicy", () => {
       "prompt",
     );
   });
+
+  it("unrestricted never prompts except for tools the user blocked", () => {
+    for (const [tool, target] of [
+      ["run_command", "npx create-next-app todo-app"],
+      ["read_file", ".cursor/mcp.json"],
+      ["edit_file", ".env"],
+      ["delete_file", "src/a.ts"],
+      ["write_file", ".vscode/settings.json"],
+    ] as const) {
+      assert.equal(evaluateAutonomyPolicy("needs_approval", "unrestricted", tool, target), "allow");
+    }
+    assert.equal(
+      evaluateAutonomyPolicy("needs_approval", "unrestricted", "edit_file", ".env", true),
+      "allow",
+    );
+    assert.equal(evaluateAutonomyPolicy("blocked", "unrestricted", "run_command", "ls"), "deny");
+  });
 });

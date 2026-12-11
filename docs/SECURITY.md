@@ -8,6 +8,7 @@
 ## What it cannot do without asking (or at all)
 - **Hard-denied paths (`workspacemcp.sensitive.denyPatterns`)**: blocked in every autonomy mode, including `full`.
 - **Sensitive files (`.env`, `.ENV`, private keys, `.mcp.json`, etc.)**: always prompt, even in `workspace-auto` or `full` autonomy.
+- **Default autonomy is `unrestricted`**: no approval prompts at all (like a normal coding agent). Anyone holding a valid MCP token can then run commands and read/write files in the workspace, so keep tokens private and revoke unused ones. Set `workspacemcp.autonomy` to `full`, `workspace-auto` or `ask` to get prompts back; blocked tools, hard-denied paths and hard-blocked shell patterns apply in every mode.
 - **Deletes & checkpoint/history restores**: always prompt.
 - **Outside workspace**: path traversal and symlinks escaping the workspace are blocked.
 

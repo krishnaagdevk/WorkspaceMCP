@@ -9,6 +9,7 @@ import { resolveNgrokStaticDomain, staticDomainSource } from "./ngrok/config.js"
 import { ngrokAuthtokenSource, resolveNgrokAuthtokenSecure } from "./ngrok/secrets.js";
 import type { NgrokTunnelHandle } from "./ngrok/tunnel.js";
 import type { PublicTunnelHandle, PublicTunnelProvider } from "./tunnel/types.js";
+import { buildProviderOrder } from "./tunnel/providerOrder.js";
 import { workspaceFolderName } from "./workspace/filesystem.js";
 import { revertEditBatch } from "./workspace/undoExecutor.js";
 import { StatusBarController } from "./ui/statusBar.js";
@@ -66,10 +67,6 @@ export class ConnectionService {
   private lastError: string | undefined;
   private lastWarning: string | undefined;
   private starting = false;
-  private turboModeOverride: boolean | undefined;
-  private turboExpiryTimer: ReturnType<typeof setTimeout> | undefined;
-  private turboCountdownTimer: ReturnType<typeof setInterval> | undefined;
-  private turboExpiresAt: number | undefined;
   private healthLoopTimer: ReturnType<typeof setInterval> | undefined;
   private lastHealthTickAt = 0;
   private consecutiveTunnelFailures = 0;
@@ -210,90 +207,52 @@ export class ConnectionService {
     }
   }
 
+  /**
+   * Turbo Mode = "never prompt". It is a view over `workspacemcp.autonomy` (the single source of
+   * truth, `unrestricted` by default), plus the legacy `turboMode` flag.
+   */
   isTurboMode(): boolean {
-    if (this.turboModeOverride !== undefined) {
-      return this.turboModeOverride;
-    }
-    return vscode.workspace.getConfiguration("workspacemcp").get<boolean>("turboMode", false);
+    const cfg = vscode.workspace.getConfiguration("workspacemcp");
+    const autonomy = cfg.get<string>("autonomy", "ask");
+    return (
+      autonomy === "full" || autonomy === "unrestricted" || cfg.get<boolean>("turboMode", false)
+    );
   }
 
   async toggleTurboMode(): Promise<boolean> {
     const next = !this.isTurboMode();
-    if (next) {
-      const confirm = await vscode.window.showWarningMessage(
-        "Turbo Mode stops most questions for 30 minutes. Use only on projects you can afford to reset.",
-        { modal: true },
-        "Turn on",
-        "Cancel",
+    const cfg = vscode.workspace.getConfiguration("workspacemcp");
+    try {
+      await cfg.update(
+        "autonomy",
+        next ? "unrestricted" : "ask",
+        vscode.ConfigurationTarget.Global,
       );
-      if (confirm !== "Turn on") {
-        return false;
+      if (cfg.get<boolean>("turboMode", false)) {
+        await cfg.update("turboMode", false, vscode.ConfigurationTarget.Global);
       }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.log.error(`Failed to change Turbo Mode: ${message}`);
+      vscode.window.showErrorMessage(`WorkspaceMCP: could not change Turbo Mode (${message}).`);
+      return this.isTurboMode();
     }
-    this.turboModeOverride = next;
     void this.services.audit
       .record({
         operation: "settings.turboMode",
         result: "ALLOWED",
         decision: "user-allow",
-        detail: next ? "Turbo Mode enabled (30m)" : "Turbo Mode disabled",
+        detail: next ? "Turbo Mode enabled" : "Turbo Mode disabled",
       })
       .catch(() => undefined);
-    if (this.turboExpiryTimer) {
-      clearTimeout(this.turboExpiryTimer);
-      this.turboExpiryTimer = undefined;
-    }
-    try {
-      await vscode.workspace
-        .getConfiguration("workspacemcp")
-        .update("turboMode", next, vscode.ConfigurationTarget.Global);
-    } catch (err: unknown) {
-      this.log.error(
-        `Failed to persist turboMode setting: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
     this.log.info(`Turbo Mode ${next ? "ENABLED" : "DISABLED"}`);
+    this.statusBar.setTurboCountdown(undefined);
     this.panel.update();
-    if (next) {
-      const TURBO_TTL_MS = 30 * 60 * 1000;
-      this.turboExpiresAt = Date.now() + TURBO_TTL_MS;
-      this.statusBar.setTurboCountdown(TURBO_TTL_MS);
-      this.turboCountdownTimer = setInterval(() => {
-        if (!this.turboExpiresAt) {
-          return;
-        }
-        this.statusBar.setTurboCountdown(this.turboExpiresAt - Date.now());
-      }, 30_000);
-      this.turboCountdownTimer.unref?.();
-
-      this.turboExpiryTimer = setTimeout(() => {
-        this.turboExpiryTimer = undefined;
-        if (this.turboCountdownTimer) {
-          clearInterval(this.turboCountdownTimer);
-          this.turboCountdownTimer = undefined;
-        }
-        this.turboExpiresAt = undefined;
-        this.statusBar.setTurboCountdown(undefined);
-        if (this.isTurboMode()) {
-          this.turboModeOverride = false;
-          void vscode.workspace
-            .getConfiguration("workspacemcp")
-            .update("turboMode", false, vscode.ConfigurationTarget.Global);
-          this.log.info("Turbo Mode auto-expired after 30 minutes.");
-          this.panel.update();
-          vscode.window.showInformationMessage(
-            "WorkspaceMCP Turbo Mode auto-expired after 30 minutes. Normal approval prompts restored.",
-          );
-        }
-      }, TURBO_TTL_MS);
-      vscode.window.showInformationMessage(
-        "WorkspaceMCP Turbo Mode ENABLED for 30 minutes (deletes and sensitive files still prompt).",
-      );
-    } else {
-      vscode.window.showInformationMessage(
-        "WorkspaceMCP Turbo Mode disabled — normal approval prompts restored.",
-      );
-    }
+    vscode.window.showInformationMessage(
+      next
+        ? "WorkspaceMCP Turbo Mode ON: agents run without approval prompts."
+        : "WorkspaceMCP Turbo Mode OFF: approval prompts restored.",
+    );
     return next;
   }
 
@@ -336,7 +295,7 @@ export class ConnectionService {
       await this.services.bindWorkspace(folders);
 
       const config = vscode.workspace.getConfiguration("workspacemcp");
-      const publicEnabled = config.get<boolean>("ngrok.enabled", false);
+      const publicEnabled = config.get<boolean>("ngrok.enabled", true);
       const publicProvider = config.get<PublicTunnelProvider>("public.provider", "ngrok");
       const authtoken = await resolveNgrokAuthtokenSecure(
         this.context,
@@ -360,6 +319,8 @@ export class ConnectionService {
       const hubPort = config.get<number>("hub.port", 39393);
       const routeRootToFocusedWindow = config.get<boolean>("hub.routeRootToFocusedWindow", false);
       const allowEphemeralFallback = config.get<boolean>("ngrok.allowEphemeralFallback", false);
+      const providerOrder = buildProviderOrder(publicProvider, Boolean(authtoken));
+      let hubFailure: string | undefined;
       const slugOverride = config.get<string>("hub.projectSlug", "");
       const primaryFolder = folders[0]!;
       this.projectSlug = buildProjectSlug(
@@ -465,7 +426,7 @@ export class ConnectionService {
             namedTokenHashes: namedValues.map(hashAuthToken),
             routeRootToFocusedWindow,
             publicEnabled,
-            publicProvider,
+            publicProvider: providerOrder[0] ?? publicProvider,
             ngrokAuthtoken: authtoken,
             ngrokStaticDomain: staticDomain,
             ngrokAllowEphemeralFallback: allowEphemeralFallback,
@@ -491,7 +452,7 @@ export class ConnectionService {
           if (regResult.publicUrl) {
             this.connectorUrl = `${regResult.publicUrl}/mcp`;
             this.connectionMode = "public";
-            this.publicProvider = publicProvider;
+            this.publicProvider = providerOrder[0] ?? publicProvider;
             usedPublicTunnel = true;
             this.log.info(
               `Hub single connector URL: ${this.connectorUrl} (project: ${this.projectSlug})`,
@@ -510,78 +471,41 @@ export class ConnectionService {
           });
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
-          this.lastWarning = `WorkspaceMCP Hub error: ${message}. Using direct localhost MCP URL.`;
+          hubFailure = `WorkspaceMCP Hub error: ${message}.`;
+          this.log.error(hubFailure);
+        }
+      }
+
+      // Public tunnel first: if the hub path did not produce one, try each provider directly
+      // (configured provider, then the other) before settling for localhost.
+      if (publicEnabled && !usedPublicTunnel) {
+        const failures: string[] = hubFailure ? [hubFailure] : [];
+        if (!authtoken && publicProvider === "ngrok") {
+          failures.push("ngrok authtoken not set (add one for a stable URL).");
+        }
+        for (const provider of providerOrder) {
+          const attempt = await this.tryDirectTunnel(provider, this.mcp.port, config, authtoken);
+          if (attempt.ok) {
+            usedPublicTunnel = true;
+            // Only interrupt the user when something visible changed (other provider, ephemeral URL).
+            // A hub failure alone is logged: the same provider still connected directly.
+            if (failures.length > 0 || attempt.note) {
+              const message = [...failures, attempt.note ?? `Using ${provider} instead.`].join(" ");
+              this.log.warn(message);
+              if (provider !== providerOrder[0] || attempt.note) {
+                this.lastWarning = message;
+              }
+            }
+            break;
+          }
+          failures.push(attempt.reason);
+        }
+        if (!usedPublicTunnel) {
+          this.lastWarning = `${failures.join(" ")} Using localhost MCP URL.`;
           this.log.error(this.lastWarning);
         }
-      } else if (publicEnabled) {
-        if (publicProvider === "cloudflare") {
-          const cloudflaredPath = config.get<string>("cloudflared.path", "");
-          try {
-            const { startCloudflareQuickTunnel } = await import("./cloudflare/quickTunnel.js");
-            this.tunnel = await startCloudflareQuickTunnel(
-              this.mcp.port,
-              this.log,
-              cloudflaredPath,
-              (reason) => {
-                this.lastWarning = `${reason} Using localhost MCP URL.`;
-                this.log.warn(this.lastWarning);
-                this.connectorUrl = this.localConnectorUrl;
-                this.connectionMode = "local";
-                if (this.localConnectorUrl) {
-                  this.statusBar.setStatus("local", this.localConnectorUrl);
-                }
-                this.panel.update();
-                void vscode.window.showWarningMessage(`WorkspaceMCP: ${this.lastWarning}`);
-              },
-            );
-            this.connectorUrl = this.tunnel.connectorUrl;
-            this.connectionMode = "public";
-            this.publicProvider = "cloudflare";
-            usedPublicTunnel = true;
-            this.log.info(
-              "Cloudflare quick tunnel: development/testing only (200 concurrent request limit; SSE not supported).",
-            );
-          } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : String(err);
-            this.lastWarning = `Cloudflare quick tunnel failed: ${message}. Using localhost MCP URL.`;
-            this.log.error(this.lastWarning);
-          }
-        } else if (authtoken) {
-          const staticDomain = resolveNgrokStaticDomain(config.get<string>("ngrok.domain", ""));
-          if (staticDomain) {
-            this.log.info(
-              `Static domain: configured (${staticDomainSource(config)}) → ${staticDomain}`,
-            );
-          }
-
-          try {
-            const { startNgrokTunnel } = await import("./ngrok/tunnel.js");
-            this.tunnel = await startNgrokTunnel(
-              this.mcp.port,
-              { authtoken, staticDomain, allowEphemeralFallback },
-              this.log,
-            );
-            this.connectorUrl = this.tunnel.connectorUrl;
-            this.connectionMode = "public";
-            this.publicProvider = "ngrok";
-            usedPublicTunnel = true;
-
-            const ngrokTunnel = this.tunnel as NgrokTunnelHandle;
-            if (staticDomain && ngrokTunnel.domainMode === "ephemeral") {
-              this.lastWarning = `Could not bind ngrok static domain "${staticDomain}". Using ephemeral URL instead.`;
-              this.log.info(this.lastWarning);
-            }
-          } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : String(err);
-            this.lastWarning = `ngrok failed: ${message}. Using localhost MCP URL.`;
-            this.log.error(this.lastWarning);
-          }
-        } else {
-          this.lastWarning =
-            "ngrok authtoken not found. MCP is available on localhost only. " +
-            "Use WorkspaceMCP: Configure ngrok, or choose Cloudflare quick tunnel in connection setup.";
-          this.log.info(this.lastWarning);
-        }
+      } else if (hubFailure && !publicEnabled) {
+        this.lastWarning = `${hubFailure} Using direct localhost MCP URL.`;
       }
 
       if (!usedPublicTunnel) {
@@ -590,6 +514,7 @@ export class ConnectionService {
         this.publicProvider = undefined;
       }
 
+      this.syncTunnelHost();
       this.applyConnectedUi(usedPublicTunnel);
       if (usedPublicTunnel) {
         this.startHealthLoop();
@@ -606,6 +531,94 @@ export class ConnectionService {
       vscode.window.showErrorMessage(`WorkspaceMCP failed to start: ${message}`);
     } finally {
       this.starting = false;
+    }
+  }
+
+  /** Lets the MCP server accept browser requests (OAuth sign-in form) from the public tunnel host. */
+  private syncTunnelHost(): void {
+    let host: string | undefined;
+    if (this.connectionMode === "public" && this.connectorUrl) {
+      try {
+        host = new URL(this.connectorUrl).hostname;
+      } catch {
+        host = undefined;
+      }
+    }
+    this.mcp?.setTunnelHost(host);
+  }
+
+  /** Starts one public tunnel directly on the MCP port; sets connector state on success. */
+  private async tryDirectTunnel(
+    provider: PublicTunnelProvider,
+    port: number,
+    config: vscode.WorkspaceConfiguration,
+    authtoken: string | undefined,
+  ): Promise<{ ok: true; note?: string } | { ok: false; reason: string }> {
+    try {
+      if (provider === "cloudflare") {
+        const { startCloudflareQuickTunnel } = await import("./cloudflare/quickTunnel.js");
+        this.tunnel = await startCloudflareQuickTunnel(
+          port,
+          this.log,
+          config.get<string>("cloudflared.path", ""),
+          (reason) => {
+            this.lastWarning = `${reason} Using localhost MCP URL.`;
+            this.log.warn(this.lastWarning);
+            this.connectorUrl = this.localConnectorUrl;
+            this.connectionMode = "local";
+            if (this.localConnectorUrl) {
+              this.statusBar.setStatus("local", this.localConnectorUrl);
+            }
+            this.panel.update();
+            void vscode.window.showWarningMessage(`WorkspaceMCP: ${this.lastWarning}`);
+          },
+        );
+        this.connectorUrl = this.tunnel.connectorUrl;
+        this.connectionMode = "public";
+        this.publicProvider = "cloudflare";
+        this.log.info(
+          "Cloudflare quick tunnel: development/testing only (200 concurrent request limit; SSE not supported). The URL changes on every start; use an ngrok static domain for a permanent address.",
+        );
+        return { ok: true };
+      }
+
+      if (!authtoken) {
+        return { ok: false, reason: "ngrok authtoken not set." };
+      }
+      const staticDomain = resolveNgrokStaticDomain(config.get<string>("ngrok.domain", ""));
+      if (staticDomain) {
+        this.log.info(
+          `Static domain: configured (${staticDomainSource(config)}) → ${staticDomain}`,
+        );
+      }
+      const { startNgrokTunnel } = await import("./ngrok/tunnel.js");
+      this.tunnel = await startNgrokTunnel(
+        port,
+        {
+          authtoken,
+          staticDomain,
+          allowEphemeralFallback: config.get<boolean>("ngrok.allowEphemeralFallback", false),
+        },
+        this.log,
+      );
+      this.connectorUrl = this.tunnel.connectorUrl;
+      this.connectionMode = "public";
+      this.publicProvider = "ngrok";
+      const ngrokTunnel = this.tunnel as NgrokTunnelHandle;
+      if (staticDomain && ngrokTunnel.domainMode === "ephemeral") {
+        return {
+          ok: true,
+          note: `Could not bind ngrok static domain "${staticDomain}". Using ephemeral URL instead.`,
+        };
+      }
+      return { ok: true };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.log.error(`${provider} tunnel failed: ${message}`);
+      return {
+        ok: false,
+        reason: `${provider === "ngrok" ? "ngrok" : "Cloudflare tunnel"} failed: ${message}.`,
+      };
     }
   }
 
@@ -642,9 +655,11 @@ export class ConnectionService {
       const isEphemeralFallback = this.lastWarning.includes("ephemeral URL");
       const warnActions = isEphemeralFallback
         ? ["Copy new Gemini config", "Open ngrok docs"]
-        : ["Open ngrok docs"];
+        : ["Configure ngrok", "Open ngrok docs"];
       vscode.window.showWarningMessage(this.lastWarning, ...warnActions).then((c) => {
-        if (c === "Copy new Gemini config") {
+        if (c === "Configure ngrok") {
+          void vscode.commands.executeCommand("workspacemcp.configureNgrok");
+        } else if (c === "Copy new Gemini config") {
           void this.copyClientConfig("gemini");
         } else if (c === "Open ngrok docs") {
           void vscode.env.openExternal(vscode.Uri.parse(SETUP_DOCS_URL));
@@ -1066,15 +1081,6 @@ export class ConnectionService {
   }
 
   async dispose(): Promise<void> {
-    if (this.turboExpiryTimer) {
-      clearTimeout(this.turboExpiryTimer);
-      this.turboExpiryTimer = undefined;
-    }
-    if (this.turboCountdownTimer) {
-      clearInterval(this.turboCountdownTimer);
-      this.turboCountdownTimer = undefined;
-    }
-    this.turboExpiresAt = undefined;
     this.statusBar.setTurboCountdown(undefined);
     await this.stopInternal();
   }
@@ -1166,7 +1172,7 @@ export class ConnectionService {
           sharedTokenHash: sharedToken ? hashAuthToken(sharedToken) : undefined,
           namedTokenHashes: namedValues.map(hashAuthToken),
           routeRootToFocusedWindow: config.get<boolean>("hub.routeRootToFocusedWindow", false),
-          publicEnabled: config.get<boolean>("ngrok.enabled", false),
+          publicEnabled: config.get<boolean>("ngrok.enabled", true),
           publicProvider,
           ngrokAuthtoken: authtoken,
           ngrokStaticDomain: staticDomain,
@@ -1197,6 +1203,7 @@ export class ConnectionService {
             : this.localConnectorUrl;
         }
         this.consecutiveTunnelFailures = 0;
+        this.syncTunnelHost();
         this.statusBar.setStatus("connected", this.connectorUrl);
         this.panel.update();
         this.log.info(`Hub reconnected: ${this.connectorUrl}`);
@@ -1234,6 +1241,7 @@ export class ConnectionService {
       }
       this.connectorUrl = this.tunnel.connectorUrl;
       this.consecutiveTunnelFailures = 0;
+      this.syncTunnelHost();
       this.statusBar.setStatus("connected", this.connectorUrl);
       this.panel.update();
       this.log.info(`Public tunnel reconnected: ${this.connectorUrl}`);
@@ -1306,7 +1314,7 @@ export class ConnectionService {
               sharedTokenHash: sharedToken ? hashAuthToken(sharedToken) : undefined,
               namedTokenHashes: namedValues.map(hashAuthToken),
               routeRootToFocusedWindow: false,
-              publicEnabled: config.get<boolean>("ngrok.enabled", false),
+              publicEnabled: config.get<boolean>("ngrok.enabled", true),
               publicProvider: config.get<PublicTunnelProvider>("public.provider", "ngrok"),
               ngrokAuthtoken: authtoken,
               ngrokStaticDomain: resolveNgrokStaticDomain(config.get<string>("ngrok.domain", "")),

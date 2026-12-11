@@ -1,7 +1,7 @@
 import { isSensitivePath } from "./sensitivePathDetector.js";
 import type { ToolPermissionLevel } from "./toolPermissions.js";
 
-export type AutonomyLevel = "ask" | "workspace-auto" | "full";
+export type AutonomyLevel = "ask" | "workspace-auto" | "full" | "unrestricted";
 
 const WORKSPACE_AUTO_SAFE_TOOLS = new Set([
   "write_file",
@@ -55,7 +55,7 @@ export function isProtectedConfigTarget(target: string): boolean {
 
 /**
  * Pure policy decision for PermissionManager.checkPolicy, combining per-tool policy,
- * autonomy level ("ask" | "workspace-auto" | "full"), and sensitive/destructive guards.
+ * autonomy level ("ask" | "workspace-auto" | "full" | "unrestricted"), and sensitive/destructive guards.
  */
 export function evaluateAutonomyPolicy(
   toolPolicy: ToolPermissionLevel,
@@ -66,6 +66,12 @@ export function evaluateAutonomyPolicy(
 ): "allow" | "deny" | "prompt" {
   if (toolPolicy === "blocked") {
     return "deny";
+  }
+
+  // Coding-agent style: never prompt. Tools you blocked and files matching your own deny rules
+  // (handled before this function) and hard-blocked shell patterns still apply.
+  if (autonomy === "unrestricted") {
+    return "allow";
   }
 
   const neverAuto =

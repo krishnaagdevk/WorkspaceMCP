@@ -707,7 +707,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
 
     const state = this.connectionService.getPanelState();
     const config = vscode.workspace.getConfiguration("workspacemcp");
-    const ngrokEnabled = config.get<boolean>("ngrok.enabled", false);
+    const ngrokEnabled = config.get<boolean>("ngrok.enabled", true);
     const publicProvider = config.get<PublicTunnelProvider>("public.provider", "ngrok");
     const ngrokDomain = config.get<string>("ngrok.domain", "");
     const now = Date.now();
@@ -2087,8 +2087,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
           <div class="radio-circle"></div>
           <div class="option-content">
             <div class="option-header">
-              <span class="option-title">Localhost</span>
-              <span class="badge-recommended">Recommended</span>
+              <span class="option-title">Localhost only</span>
             </div>
             <p class="option-desc">Only accessible from this computer.</p>
           </div>
@@ -2096,6 +2095,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
 
         <div
           id="mode-public"
+          style="order:-1"
           class="option-card ${isPublic ? "selected" : ""}"
           data-action="selectMode" data-mode="public"
           tabindex="0"
@@ -2106,7 +2106,8 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
           <div class="radio-circle"></div>
           <div class="option-content">
             <div class="option-header">
-              <span class="option-title">Public connection</span>
+              <span class="option-title">Public connection (ngrok / Cloudflare)</span>
+              <span class="badge-recommended">Recommended</span>
             </div>
             <p class="option-desc">Expose WorkspaceMCP through an HTTPS tunnel, available to web agents.</p>
           </div>

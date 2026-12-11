@@ -843,7 +843,9 @@ function renderAuthorizePage(opts: {
     p { font-size: 14px; color: #9ca3af; line-height: 1.5; margin: 0 0 16px; }
     .error { background: #3b1d24; border: 1px solid #7f1d1d; color: #fca5a5; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-    input[type="password"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: 1px solid #374151; background: #0f1115; color: #f9fafb; font-size: 14px; margin-bottom: 16px; }
+    .token-row { position: relative; margin-bottom: 16px; }
+    input[type="password"], input[type="text"] { width: 100%; box-sizing: border-box; padding: 10px 64px 10px 12px; border-radius: 8px; border: 1px solid #374151; background: #0f1115; color: #f9fafb; font-size: 14px; }
+    .toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); flex: none; padding: 4px 10px; font-size: 12px; background: #262b36; color: #d1d5db; border-radius: 6px; }
     .actions { display: flex; gap: 10px; }
     button { flex: 1; padding: 10px 14px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; }
     .primary { background: #3b82f6; color: #fff; }
@@ -866,11 +868,27 @@ function renderAuthorizePage(opts: {
       ${
         opts.requireAuth
           ? `<label for="token">WorkspaceMCP MCP Authentication Token</label>
-             <input id="token" name="token" type="password" placeholder="local_..." required autofocus>`
+             <div class="token-row">
+               <input id="token" name="token" type="password" placeholder="local_..." autocomplete="off" spellcheck="false" required autofocus>
+               <button type="button" class="toggle" id="toggle-token" aria-controls="token" aria-pressed="false">Show</button>
+             </div>
+             <script>
+               (function () {
+                 var input = document.getElementById("token");
+                 var btn = document.getElementById("toggle-token");
+                 btn.addEventListener("click", function () {
+                   var show = input.type === "password";
+                   input.type = show ? "text" : "password";
+                   btn.textContent = show ? "Hide" : "Show";
+                   btn.setAttribute("aria-pressed", show ? "true" : "false");
+                   input.focus();
+                 });
+               })();
+             </script>`
           : ""
       }
       <div class="actions">
-        <button type="submit" name="action" value="deny" class="secondary">Deny</button>
+        <button type="submit" name="action" value="deny" class="secondary" formnovalidate>Deny</button>
         <button type="submit" name="action" value="authorize" class="primary">Authorize</button>
       </div>
     </form>

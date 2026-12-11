@@ -487,16 +487,17 @@
           "enum": [
             "ask",
             "workspace-auto",
-            "full"
+            "full",
+            "unrestricted"
           ],
-          "default": "ask",
-          "description": "Approval autonomy level: 'ask' prompts for mutations, 'workspace-auto' auto-approves workspace edits and safe commands, 'full' auto-approves everything except deletes and sensitive paths.",
+          "default": "unrestricted",
+          "description": "Approval autonomy level: 'unrestricted' (default) never prompts, like a normal coding agent; 'full' auto-approves everything except deletes and sensitive/config files; 'workspace-auto' auto-approves workspace edits only; 'ask' prompts for every mutation. Tools you block in Configure Permissions, your sensitive-file deny rules and hard-blocked shell patterns always apply.",
           "scope": "machine"
         },
         "workspacemcp.ngrok.enabled": {
           "type": "boolean",
-          "default": false,
-          "description": "When enabled, expose WorkspaceMCP via a public HTTPS tunnel (ngrok or Cloudflare quick tunnel). When disabled (recommended), WorkspaceMCP runs on localhost only.",
+          "default": true,
+          "description": "Expose WorkspaceMCP through a public HTTPS tunnel (ngrok first, Cloudflare quick tunnel as fallback) so web chats like Claude, ChatGPT and Gemini can reach it. If no tunnel can start, WorkspaceMCP falls back to localhost. Turn off for localhost-only use.",
           "scope": "machine"
         },
         "workspacemcp.public.provider": {
@@ -506,7 +507,7 @@
             "cloudflare"
           ],
           "default": "ngrok",
-          "description": "Public HTTPS tunnel provider when workspacemcp.ngrok.enabled is true.",
+          "description": "Preferred public HTTPS tunnel provider. The other provider is used automatically if this one fails (ngrok needs an authtoken; Cloudflare quick tunnel needs cloudflared).",
           "scope": "machine"
         },
         "workspacemcp.cloudflared.path": {
