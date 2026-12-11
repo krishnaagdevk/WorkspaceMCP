@@ -21,7 +21,7 @@ describe("withDeadline", () => {
         assert.equal(err.code, "TIMEOUT");
         assert.match(err.message, /Tool git_status timed out after/);
         return true;
-      }
+      },
     );
   });
 });

@@ -34,7 +34,7 @@ export function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
  */
 export async function withProviderRetry<T>(
   fn: () => Promise<T>,
-  options: RetryOptions = {}
+  options: RetryOptions = {},
 ): Promise<T> {
   const maxAttempts = options.maxAttempts ?? 4;
   const baseDelayMs = options.baseDelayMs ?? 1_000;

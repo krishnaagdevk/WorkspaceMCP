@@ -22,8 +22,7 @@ const KEY_VALUE_SECRET_PATTERN =
 const ENV_ASSIGNMENT_PATTERN =
   /\b([A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)[A-Z0-9_]*)\s*=\s*([^\s;"'`]+|"[^"]+"|'[^']+')/g;
 
-const CONNECTION_STRING_PATTERN =
-  /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:\s/]+:)([^@\s]+)(@[^\s]+)/g;
+const CONNECTION_STRING_PATTERN = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:\s/]+:)([^@\s]+)(@[^\s]+)/g;
 
 const literalSecrets = new Set<string>();
 
@@ -70,7 +69,10 @@ export function redactSecrets(text: string): string {
     const inner = rawVal.replace(/^["']|["']$/g, "");
     if (
       !inner ||
-      (sep === ":" && /^(?:string|number|boolean|unknown|any|void|never|object|undefined|null|Record<)/i.test(inner)) ||
+      (sep === ":" &&
+        /^(?:string|number|boolean|unknown|any|void|never|object|undefined|null|Record<)/i.test(
+          inner,
+        )) ||
       inner.startsWith("process.env.") ||
       inner.startsWith("import.meta.env.") ||
       inner.startsWith("env.") ||
@@ -115,7 +117,7 @@ export function truncateUtf8(text: string, maxBytes: number): { text: string; tr
 export function truncateTailBiased(
   text: string,
   maxBytes: number,
-  headBytes: number = 4096
+  headBytes: number = 4096,
 ): { text: string; truncated: boolean } {
   const buf = Buffer.from(text, "utf8");
   if (buf.length <= maxBytes) {
@@ -124,9 +126,17 @@ export function truncateTailBiased(
   const safeHead = Math.min(headBytes, Math.floor(maxBytes / 3));
   const tailBudget = Math.max(maxBytes - safeHead - 64, 0);
   const omitted = buf.length - safeHead - tailBudget;
-  const headText = buf.subarray(0, safeHead).toString("utf8").replace(/\uFFFD/g, "");
+  const headText = buf
+    .subarray(0, safeHead)
+    .toString("utf8")
+    .replace(/\uFFFD/g, "");
   const tailText =
-    tailBudget > 0 ? buf.subarray(buf.length - tailBudget).toString("utf8").replace(/\uFFFD/g, "") : "";
+    tailBudget > 0
+      ? buf
+          .subarray(buf.length - tailBudget)
+          .toString("utf8")
+          .replace(/\uFFFD/g, "")
+      : "";
   return {
     text: `${headText}\n… [${omitted} bytes omitted] …\n${tailText}`,
     truncated: true,

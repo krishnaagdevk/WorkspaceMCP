@@ -12,7 +12,6 @@ import {
   slicePagedChars,
 } from "../core/budget.js";
 import { WorkspaceMCPError } from "../core/errors.js";
-import { runShellCommand, type CommandProgressInfo } from "../execution/commandRunner.js";
 import { authorizeCommand } from "../execution/executionSecurity.js";
 import { gatherEnvironmentInfo } from "../execution/environmentInfo.js";
 import {
@@ -55,37 +54,6 @@ export function registerExecutionTools(server: McpServer, ctx: ToolHandlersConte
   registerWorkspaceIntelligence(server, ctx);
 }
 
-function createProgressReporter(
-  extra: {
-    _meta?: { progressToken?: string | number };
-    sendNotification?: (notification: {
-      method: "notifications/progress";
-      params: { progressToken: string | number; progress: number; message?: string };
-    }) => Promise<void>;
-  } | undefined,
-  label: string
-): ((info: CommandProgressInfo) => void) | undefined {
-  const progressToken = extra?._meta?.progressToken;
-  const sendNotification = extra?.sendNotification;
-  if (progressToken === undefined || !sendNotification) {
-    return undefined;
-  }
-  let step = 0;
-  return ({ bytes, elapsedMs }) => {
-    step++;
-    const kb = Math.max(1, Math.round(bytes / 1024));
-    const sec = (elapsedMs / 1000).toFixed(1);
-    void sendNotification({
-      method: "notifications/progress",
-      params: {
-        progressToken,
-        progress: step,
-        message: `${label}: ${kb} KB output (${sec}s elapsed)`,
-      },
-    }).catch(() => undefined);
-  };
-}
-
 function getSyncBudgetMs(): number {
   const raw = vscode.workspace
     .getConfiguration("workspacemcp")
@@ -107,7 +75,12 @@ function registerRunCommand(server: McpServer, ctx: ToolHandlersContext): void {
         cwd: z.string().optional().describe("Workspace-relative working directory"),
         timeout_ms: z.number().int().positive().optional().describe("Timeout in milliseconds"),
         shell: z.string().optional().describe("Optional shell executable"),
-        max_chars: z.number().int().positive().optional().describe("Max stdout+stderr chars (default 8000, cap 64000)"),
+        max_chars: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Max stdout+stderr chars (default 8000, cap 64000)"),
       },
     },
     async ({ command, cwd, timeout_ms, shell, max_chars }) => {
@@ -157,7 +130,9 @@ function registerRunCommand(server: McpServer, ctx: ToolHandlersContext): void {
         let truncated = false;
         if (totalOut > limitChars) {
           truncated = true;
-          const stdoutBudget = Math.floor((limitChars * outcome.stdout.length) / Math.max(1, totalOut));
+          const stdoutBudget = Math.floor(
+            (limitChars * outcome.stdout.length) / Math.max(1, totalOut),
+          );
           const stderrBudget = limitChars - stdoutBudget;
           outStdout = sliceHeadTailChars(outcome.stdout, stdoutBudget).text;
           outStderr = sliceHeadTailChars(outcome.stderr, stderrBudget).text;
@@ -179,7 +154,7 @@ function registerRunCommand(server: McpServer, ctx: ToolHandlersContext): void {
           budget: buildBudgetInfo({ usedChars, limitChars, truncated }),
         });
       });
-    }
+    },
   );
 }
 
@@ -221,7 +196,7 @@ function registerProcessTools(server: McpServer, ctx: ToolHandlersContext): void
           throw new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", msg);
         }
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -247,12 +222,15 @@ function registerProcessTools(server: McpServer, ctx: ToolHandlersContext): void
           return okJson(out);
         } catch (err: unknown) {
           if (err instanceof Error && err.message === "PROCESS_NOT_FOUND") {
-            throw new WorkspaceMCPError("PROCESS_NOT_FOUND", "The requested process no longer exists.");
+            throw new WorkspaceMCPError(
+              "PROCESS_NOT_FOUND",
+              "The requested process no longer exists.",
+            );
           }
           throw err;
         }
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -290,12 +268,15 @@ function registerProcessTools(server: McpServer, ctx: ToolHandlersContext): void
           return okJson(out);
         } catch (err: unknown) {
           if (err instanceof Error && err.message === "PROCESS_NOT_FOUND") {
-            throw new WorkspaceMCPError("PROCESS_NOT_FOUND", "The requested process no longer exists.");
+            throw new WorkspaceMCPError(
+              "PROCESS_NOT_FOUND",
+              "The requested process no longer exists.",
+            );
           }
           throw err;
         }
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -317,27 +298,39 @@ function registerProcessTools(server: McpServer, ctx: ToolHandlersContext): void
         }
         const proc = ctx.services.processes.getSummary(pid);
         if (!proc) {
-          throw new WorkspaceMCPError("PROCESS_NOT_FOUND", "The requested process no longer exists.");
+          throw new WorkspaceMCPError(
+            "PROCESS_NOT_FOUND",
+            "The requested process no longer exists.",
+          );
         }
         const decision = await ctx.permissions.requestProcessInputPermission(
           pid,
           proc.command,
-          input
+          input,
         );
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Process input denied by the user.");
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            "Process input denied by the user.",
+          );
         }
         try {
           ctx.services.processes.sendInput(pid, input);
           return okJson({ processId: pid, accepted: true });
         } catch (err: unknown) {
           if (err instanceof Error && err.message === "PROCESS_NOT_FOUND") {
-            throw new WorkspaceMCPError("PROCESS_NOT_FOUND", "The requested process no longer exists.");
+            throw new WorkspaceMCPError(
+              "PROCESS_NOT_FOUND",
+              "The requested process no longer exists.",
+            );
           }
-          throw new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", err instanceof Error ? err.message : "Failed.");
+          throw new WorkspaceMCPError(
+            "OPERATION_NOT_SUPPORTED",
+            err instanceof Error ? err.message : "Failed.",
+          );
         }
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -363,12 +356,15 @@ function registerProcessTools(server: McpServer, ctx: ToolHandlersContext): void
           return okJson({ processId: pid, status: summary?.status ?? "stopped" });
         } catch (err: unknown) {
           if (err instanceof Error && err.message === "PROCESS_NOT_FOUND") {
-            throw new WorkspaceMCPError("PROCESS_NOT_FOUND", "The requested process no longer exists.");
+            throw new WorkspaceMCPError(
+              "PROCESS_NOT_FOUND",
+              "The requested process no longer exists.",
+            );
           }
           throw err;
         }
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -380,8 +376,8 @@ function registerProcessTools(server: McpServer, ctx: ToolHandlersContext): void
     },
     async () =>
       runTool(ctx, "list_processes", undefined, async () =>
-        okJson({ processes: ctx.services.processes.list() })
-      )
+        okJson({ processes: ctx.services.processes.list() }),
+      ),
   );
 }
 
@@ -424,7 +420,7 @@ function registerReadTerminal(server: McpServer, ctx: ToolHandlersContext): void
           command: summary?.command,
         });
       });
-    }
+    },
   );
 }
 
@@ -455,7 +451,9 @@ function registerDiagnostics(server: McpServer, ctx: ToolHandlersContext): void 
         const roots = ctx.workspace.roots.map((r) => r.path);
         const uriFilter = file
           ? vscode.Uri.file(
-              await ctx.workspace.resolveAbsolute(normalizeRelativePath(file)).then((r) => r.absolutePath)
+              await ctx.workspace
+                .resolveAbsolute(normalizeRelativePath(file))
+                .then((r) => r.absolutePath),
             )
           : undefined;
 
@@ -501,7 +499,7 @@ function registerDiagnostics(server: McpServer, ctx: ToolHandlersContext): void 
           diagnostics: capped,
         });
       });
-    }
+    },
   );
 }
 
@@ -521,7 +519,12 @@ function registerRunTests(server: McpServer, ctx: ToolHandlersContext): void {
         rerun_failed: z.boolean().optional(),
         cwd: z.string().optional(),
         timeout_ms: z.number().int().positive().optional(),
-        max_chars: z.number().int().positive().optional().describe("Max output chars (default 8000)"),
+        max_chars: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Max output chars (default 8000)"),
       },
     },
     async ({ command, test, file, test_name, rerun_failed, cwd, timeout_ms, max_chars }) => {
@@ -578,7 +581,9 @@ function registerRunTests(server: McpServer, ctx: ToolHandlersContext): void {
         let truncated = false;
         if (totalOut > limitChars) {
           truncated = true;
-          const stdoutBudget = Math.floor((limitChars * outcome.stdout.length) / Math.max(1, totalOut));
+          const stdoutBudget = Math.floor(
+            (limitChars * outcome.stdout.length) / Math.max(1, totalOut),
+          );
           const stderrBudget = limitChars - stdoutBudget;
           outStdout = sliceHeadTailChars(outcome.stdout, stdoutBudget).text;
           outStderr = sliceHeadTailChars(outcome.stderr, stderrBudget).text;
@@ -601,14 +606,15 @@ function registerRunTests(server: McpServer, ctx: ToolHandlersContext): void {
           budget: buildBudgetInfo({ usedChars, limitChars, truncated }),
         });
       });
-    }
+    },
   );
 
   server.registerTool(
     "run_checks",
     {
       annotations: getToolAnnotations("run_checks"),
-      description: "Run detected checks (typecheck, lint, build, test) and return structured failures.",
+      description:
+        "Run detected checks (typecheck, lint, build, test) and return structured failures.",
       inputSchema: {
         which: z.array(z.enum(["typecheck", "lint", "build", "test"])).optional(),
         only: z.enum(["all", "failed"]).optional(),
@@ -640,10 +646,13 @@ function registerRunTests(server: McpServer, ctx: ToolHandlersContext): void {
               ctx.workspace.primary.root,
               absCwd,
               selected,
-              "run_checks"
+              "run_checks",
             );
             if (decision === "deny") {
-              throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Check script execution denied by the user.");
+              throw new WorkspaceMCPError(
+                "USER_PERMISSION_DENIED",
+                "Check script execution denied by the user.",
+              );
             }
           },
           runner: async (cmd, runCwd, stageTimeout) => {
@@ -694,7 +703,7 @@ function registerRunTests(server: McpServer, ctx: ToolHandlersContext): void {
         }
         return okJson(res);
       });
-    }
+    },
   );
 }
 
@@ -709,8 +718,8 @@ function registerListLocalServers(server: McpServer, ctx: ToolHandlersContext): 
     },
     async () =>
       runTool(ctx, "list_local_servers", undefined, async () =>
-        okJson({ servers: ctx.services.processes.findListeningServers() })
-      )
+        okJson({ servers: ctx.services.processes.findListeningServers() }),
+      ),
   );
 
   server.registerTool(
@@ -738,7 +747,9 @@ function registerListLocalServers(server: McpServer, ctx: ToolHandlersContext): 
         expected_status: z
           .array(z.number().int())
           .optional()
-          .describe("Optional list of HTTP status codes considered ready (defaults to any status < 500)"),
+          .describe(
+            "Optional list of HTTP status codes considered ready (defaults to any status < 500)",
+          ),
       },
     },
     async ({ url, timeout_ms, interval_ms, expected_status }) => {
@@ -751,19 +762,25 @@ function registerListLocalServers(server: McpServer, ctx: ToolHandlersContext): 
             intervalMs: interval_ms,
             expectedStatus: expected_status,
           },
-          ctx.services.executionLimits
+          ctx.services.executionLimits,
         );
         return okJson(result);
       });
-    }
+    },
   );
 }
 
-async function authorizeLocalHttpTarget(ctx: ToolHandlersContext, urlString: string): Promise<void> {
+async function authorizeLocalHttpTarget(
+  ctx: ToolHandlersContext,
+  urlString: string,
+): Promise<void> {
   const url = validateLocalHttpUrl(urlString);
   const port = resolveUrlPort(url);
   const cfg = vscode.workspace.getConfiguration("workspacemcp");
-  const allowedEntries = cfg.get<Array<number | string>>("http.allowedPorts", DEFAULT_ALLOWED_LOCAL_PORTS);
+  const allowedEntries = cfg.get<Array<number | string>>(
+    "http.allowedPorts",
+    DEFAULT_ALLOWED_LOCAL_PORTS,
+  );
   const hubPort = cfg.get<number>("hub.port", 47123);
   const mcpPort = cfg.get<number>("mcp.port", 47124);
   const blockedPorts = [hubPort, mcpPort].filter((p) => Number.isInteger(p) && p > 0);
@@ -776,12 +793,18 @@ async function authorizeLocalHttpTarget(ctx: ToolHandlersContext, urlString: str
   });
 
   if (decision === "blocked") {
-    throw new WorkspaceMCPError("COMMAND_BLOCKED", `Local port ${port} is not allowed for HTTP requests.`);
+    throw new WorkspaceMCPError(
+      "COMMAND_BLOCKED",
+      `Local port ${port} is not allowed for HTTP requests.`,
+    );
   }
   if (decision === "prompt") {
     const ok = await ctx.permissions.requestLocalPortPermission(port);
     if (ok === "deny") {
-      throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `Access to local port ${port} was denied.`);
+      throw new WorkspaceMCPError(
+        "USER_PERMISSION_DENIED",
+        `Access to local port ${port} was denied.`,
+      );
     }
   }
 }
@@ -799,7 +822,12 @@ function registerHttpRequest(server: McpServer, ctx: ToolHandlersContext): void 
         headers: z.record(z.string()).optional(),
         body: z.string().optional(),
         timeout_ms: z.number().int().positive().optional(),
-        max_chars: z.number().int().positive().optional().describe("Max body chars (default 8000, cap 64000)"),
+        max_chars: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Max body chars (default 8000, cap 64000)"),
         offset: z.number().int().min(0).optional().describe("Character offset for paging body"),
       },
     },
@@ -819,7 +847,7 @@ function registerHttpRequest(server: McpServer, ctx: ToolHandlersContext): void 
             body: body ?? null,
             timeoutMs: timeout_ms ?? limits.httpTimeoutMs,
           },
-          limits
+          limits,
         );
         const limitChars = clampMaxChars(max_chars, DEFAULT_HTTP_MAX_CHARS);
         const paged = slicePagedChars(result.body, offset ?? 0, limitChars);
@@ -837,7 +865,7 @@ function registerHttpRequest(server: McpServer, ctx: ToolHandlersContext): void 
           }),
         });
       });
-    }
+    },
   );
 }
 
@@ -852,8 +880,8 @@ function registerGetEnvironment(server: McpServer, ctx: ToolHandlersContext): vo
     },
     async () =>
       runTool(ctx, "get_environment", undefined, async () =>
-        okJson(await gatherEnvironmentInfo(ctx.workspace))
-      )
+        okJson(await gatherEnvironmentInfo(ctx.workspace)),
+      ),
   );
 }
 
@@ -865,11 +893,16 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
       description: "Read-only git log (oneline, bounded).",
       inputSchema: {
         maxCount: z.number().int().positive().optional(),
-        root: z.string().optional().describe("Optional workspace folder name in multi-root workspaces"),
+        root: z
+          .string()
+          .optional()
+          .describe("Optional workspace folder name in multi-root workspaces"),
       },
     },
     async ({ maxCount, root }) =>
-      runTool(ctx, "git_log", root, async () => ok(await gitForRoot(ctx, root).log(maxCount ?? 20)))
+      runTool(ctx, "git_log", root, async () =>
+        ok(await gitForRoot(ctx, root).log(maxCount ?? 20)),
+      ),
   );
 
   server.registerTool(
@@ -879,8 +912,16 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
       description: "Read-only git show for a revision (defaults to HEAD).",
       inputSchema: {
         revision: z.string().optional(),
-        root: z.string().optional().describe("Optional workspace folder name in multi-root workspaces"),
-        max_chars: z.number().int().positive().optional().describe("Max output chars (default 12000, cap 64000)"),
+        root: z
+          .string()
+          .optional()
+          .describe("Optional workspace folder name in multi-root workspaces"),
+        max_chars: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Max output chars (default 12000, cap 64000)"),
         offset: z.number().int().min(0).optional().describe("Character offset for paging"),
       },
     },
@@ -897,11 +938,18 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
           limitChars,
           truncated: true,
           ...(paged.nextOffset !== undefined
-            ? { next: { ...(revision ? { revision } : {}), ...(root ? { root } : {}), offset: paged.nextOffset, max_chars: limitChars } }
+            ? {
+                next: {
+                  ...(revision ? { revision } : {}),
+                  ...(root ? { root } : {}),
+                  offset: paged.nextOffset,
+                  max_chars: limitChars,
+                },
+              }
             : {}),
         });
         return ok(`${paged.text}\n\n${JSON.stringify({ budget })}`);
-      })
+      }),
   );
 
   server.registerTool(
@@ -911,7 +959,10 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
       description: "Read-only diff of staged changes.",
       inputSchema: {
         path: z.string().optional(),
-        root: z.string().optional().describe("Optional workspace folder name in multi-root workspaces"),
+        root: z
+          .string()
+          .optional()
+          .describe("Optional workspace folder name in multi-root workspaces"),
       },
     },
     async ({ path: scope, root }) => {
@@ -920,7 +971,7 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
         if (scope && isSensitivePath(normalizeRelativePath(scope))) {
           const decision = await ctx.permissions.requestReadPermission(
             normalizeRelativePath(scope),
-            "git_staged_diff"
+            "git_staged_diff",
           );
           if (decision === "deny") {
             throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Diff denied by the user.");
@@ -929,7 +980,7 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
         }
         return ok(await gitForRoot(ctx, root).stagedDiff(scope, includeSensitive));
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -945,7 +996,7 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
       runTool(ctx, "create_checkpoint", undefined, async () => {
         const ckpt = await createCheckpoint(ctx.workspace.primary.root, label ?? "agent");
         return okJson(ckpt);
-      })
+      }),
   );
 
   server.registerTool(
@@ -961,7 +1012,7 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
       runTool(ctx, "list_checkpoints", undefined, async () => {
         const checkpoints = await listCheckpoints(ctx.workspace.primary.root, limit ?? 20);
         return okJson({ checkpoints });
-      })
+      }),
   );
 
   server.registerTool(
@@ -986,14 +1037,17 @@ function registerGitReadTools(server: McpServer, ctx: ToolHandlersContext): void
         const decision = await ctx.permissions.requestCommandPermission(
           `restore_checkpoint ${id} (${total} file(s): ${summaryParts.join(", ") || "no changes"}; removed=${preview.removed.slice(0, 5).join(", ")})`,
           "restore_checkpoint",
-          "Restoring checkpoint overwrites uncommitted changes and removes files created since the checkpoint (an automatic before-restore checkpoint will be created first)"
+          "Restoring checkpoint overwrites uncommitted changes and removes files created since the checkpoint (an automatic before-restore checkpoint will be created first)",
         );
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Checkpoint restore denied by user.");
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            "Checkpoint restore denied by user.",
+          );
         }
         const res = await restoreCheckpoint(root, id);
         return okJson({ id, ...res });
-      })
+      }),
   );
 }
 
@@ -1019,7 +1073,7 @@ function registerWorkspaceIntelligence(server: McpServer, ctx: ToolHandlersConte
           gitBranch: branch.split("\n")[0] ?? "",
           gitStatusSummary: status.split("\n").slice(0, 5).join("\n"),
         });
-      })
+      }),
   );
 
   server.registerTool(
@@ -1050,19 +1104,18 @@ function registerWorkspaceIntelligence(server: McpServer, ctx: ToolHandlersConte
             line: sel.active.line + 1,
             column: sel.active.character + 1,
           },
-          selection:
-            sel.isEmpty
-              ? null
-              : {
-                  start: { line: sel.start.line + 1, column: sel.start.character + 1 },
-                  end: { line: sel.end.line + 1, column: sel.end.character + 1 },
-                },
+          selection: sel.isEmpty
+            ? null
+            : {
+                start: { line: sel.start.line + 1, column: sel.start.character + 1 },
+                end: { line: sel.end.line + 1, column: sel.end.character + 1 },
+              },
           visibleRange: {
             start: editor.visibleRanges[0]?.start.line ?? 0,
             end: editor.visibleRanges[0]?.end.line ?? 0,
           },
         });
-      })
+      }),
   );
 }
 
@@ -1081,7 +1134,7 @@ function severityLabel(sev: vscode.DiagnosticSeverity): string {
 
 function isPathInsideRoot(fsPath: string, root: string): boolean {
   const rel = path.relative(root, fsPath);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel));
 }
 
 function relativeToWorkspace(fsPath: string, roots: string[]): string {

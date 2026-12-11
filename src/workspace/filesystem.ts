@@ -122,7 +122,7 @@ export class WorkspaceFilesystem {
     } catch (err: unknown) {
       const code = (err as NodeJS.ErrnoException)?.code;
       if (code === "ENOENT") {
-        if (!await this.isResolvedPathInsideWorkspace(resolved)) {
+        if (!(await this.isResolvedPathInsideWorkspace(resolved))) {
           throw new WorkspacePathError("Path resolves outside the workspace.");
         }
         return resolved;
@@ -184,7 +184,7 @@ export class WorkspaceFilesystem {
   async writeFileAtomic(
     relativePath: string,
     content: string,
-    conflictGuard?: { expectedPrevious?: string; expectedContentHash?: string }
+    conflictGuard?: { expectedPrevious?: string; expectedContentHash?: string },
   ): Promise<void> {
     throwIfDeadlineAborted();
     await this.resolveRelativePath(relativePath);
@@ -194,14 +194,14 @@ export class WorkspaceFilesystem {
       const currentHash = current === undefined ? undefined : contentSha256(current);
       if (currentHash !== conflictGuard.expectedContentHash) {
         throw new WorkspacePathError(
-          "File changed while the operation was awaiting approval. The requested change was not applied."
+          "File changed while the operation was awaiting approval. The requested change was not applied.",
         );
       }
     } else if (conflictGuard?.expectedPrevious !== undefined) {
       const current = await this.readFileIfExists(relativePath);
       if (current !== conflictGuard.expectedPrevious) {
         throw new WorkspacePathError(
-          "File changed while the operation was awaiting approval. The requested change was not applied."
+          "File changed while the operation was awaiting approval. The requested change was not applied.",
         );
       }
     }
@@ -265,7 +265,7 @@ export class WorkspaceFilesystem {
       const parentStat = await fs.stat(parentAbs);
       if (!parentStat.isDirectory()) {
         throw new WorkspacePathError(
-          "Cannot create file because the parent path is not a directory."
+          "Cannot create file because the parent path is not a directory.",
         );
       }
     } catch (err: unknown) {
@@ -290,7 +290,7 @@ export class WorkspaceFilesystem {
   async createFileWithParentsAtomic(
     relativePath: string,
     content: string,
-    parentDirsToCreate: string[]
+    parentDirsToCreate: string[],
   ): Promise<void> {
     if (await this.fileExists(relativePath)) {
       throw new WorkspacePathError("File already exists. Use write_file to modify it.");
@@ -298,7 +298,7 @@ export class WorkspaceFilesystem {
 
     if (await pathIsDirectory(this, relativePath)) {
       throw new WorkspacePathError(
-        "Cannot create file because the target path is an existing directory."
+        "Cannot create file because the target path is an existing directory.",
       );
     }
 
@@ -326,9 +326,13 @@ export class WorkspaceFilesystem {
 
   async listDirectory(
     relativePath: string = ".",
-    maxEntries: number = 500
+    maxEntries: number = 500,
   ): Promise<{
-    entries: Array<{ name: string; type: "file" | "directory" | "symlink" | "other"; size?: number }>;
+    entries: Array<{
+      name: string;
+      type: "file" | "directory" | "symlink" | "other";
+      size?: number;
+    }>;
     truncated: boolean;
   }> {
     const target = relativePath.trim() === "" ? "." : relativePath;
@@ -361,7 +365,11 @@ export class WorkspaceFilesystem {
     const truncated = sorted.length > limit;
     const slice = sorted.slice(0, limit);
 
-    const entries: Array<{ name: string; type: "file" | "directory" | "symlink" | "other"; size?: number }> = [];
+    const entries: Array<{
+      name: string;
+      type: "file" | "directory" | "symlink" | "other";
+      size?: number;
+    }> = [];
     for (const d of slice) {
       if (d.isDirectory()) {
         entries.push({ name: d.name, type: "directory" });
@@ -391,7 +399,7 @@ export class WorkspaceFilesystem {
     sourceRelativePath: string,
     destRelativePath: string,
     parentDirsToCreate: string[],
-    options?: { overwrite?: boolean }
+    options?: { overwrite?: boolean },
   ): Promise<void> {
     const srcAbs = await this.resolveRelativePath(sourceRelativePath);
     const srcStat = await fs.stat(srcAbs);
@@ -403,7 +411,9 @@ export class WorkspaceFilesystem {
       throw new WorkspacePathError(`Destination file already exists: ${destRelativePath}`);
     }
     if (await pathIsDirectory(this, destRelativePath)) {
-      throw new WorkspacePathError(`Destination path is an existing directory: ${destRelativePath}`);
+      throw new WorkspacePathError(
+        `Destination path is an existing directory: ${destRelativePath}`,
+      );
     }
 
     const destAbs = await this.resolveRelativePath(destRelativePath);
@@ -438,7 +448,7 @@ export class WorkspaceFilesystem {
     sourceRelativePath: string,
     destRelativePath: string,
     parentDirsToCreate: string[],
-    options?: { overwrite?: boolean }
+    options?: { overwrite?: boolean },
   ): Promise<void> {
     const srcAbs = await this.resolveRelativePath(sourceRelativePath);
     const srcStat = await fs.stat(srcAbs);
@@ -450,7 +460,9 @@ export class WorkspaceFilesystem {
       throw new WorkspacePathError(`Destination file already exists: ${destRelativePath}`);
     }
     if (await pathIsDirectory(this, destRelativePath)) {
-      throw new WorkspacePathError(`Destination path is an existing directory: ${destRelativePath}`);
+      throw new WorkspacePathError(
+        `Destination path is an existing directory: ${destRelativePath}`,
+      );
     }
 
     const destAbs = await this.resolveRelativePath(destRelativePath);
@@ -501,9 +513,7 @@ export class WorkspaceFilesystem {
     }
 
     if (stat.isDirectory()) {
-      throw new WorkspacePathError(
-        "delete_file cannot delete directories. Use delete_directory."
-      );
+      throw new WorkspacePathError("delete_file cannot delete directories. Use delete_directory.");
     }
 
     await fs.unlink(abs);
@@ -523,7 +533,9 @@ export class WorkspaceFilesystem {
     }
 
     if (!stat.isDirectory()) {
-      throw new WorkspacePathError("delete_directory only operates on directories. Use delete_file.");
+      throw new WorkspacePathError(
+        "delete_directory only operates on directories. Use delete_file.",
+      );
     }
 
     try {
@@ -582,7 +594,10 @@ async function pathIsDirectory(fsApi: WorkspaceFilesystem, relativePath: string)
 
 function isPathInside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return (
+    relative === "" ||
+    (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative))
+  );
 }
 
 export function workspaceFolderName(root: string): string {

@@ -39,7 +39,7 @@ const newBlock = `  } else {
 
 if (!source.includes(oldBlock)) {
   console.warn(
-    "[WorkspaceMCP] @ngrok/ngrok index.js format changed; patch not applied. Review upstream isMusl()."
+    "[WorkspaceMCP] @ngrok/ngrok index.js format changed; patch not applied. Review upstream isMusl().",
   );
   process.exit(0);
 }

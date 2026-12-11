@@ -23,7 +23,8 @@ function readZipEntries(buf: Buffer): Record<string, string> {
 
     const name = buf.subarray(nameStart, nameStart + nameLen).toString("utf8");
     const payload = buf.subarray(dataStart, dataEnd);
-    const content = method === 8 ? inflateRawSync(payload).toString("utf8") : payload.toString("utf8");
+    const content =
+      method === 8 ? inflateRawSync(payload).toString("utf8") : payload.toString("utf8");
     result[name] = content;
 
     offset = dataEnd;
@@ -61,11 +62,13 @@ describe("kimiPlugin", () => {
     assert.equal(parsedManifest.interface.defaultLocale, "en-US");
     assert.equal(
       parsedManifest.mcpServers.workspacemcp.url,
-      `${endpointUrl}?access_token=${token}`
+      `${endpointUrl}?access_token=${token}`,
     );
 
     const parsedLocale = JSON.parse(extracted["locales/zh-CN.json"]);
     assert.ok(parsedLocale.displayName);
-    assert.ok(extracted["skills/workspacemcp-workspace/SKILL.md"].includes("name: workspacemcp-workspace"));
+    assert.ok(
+      extracted["skills/workspacemcp-workspace/SKILL.md"].includes("name: workspacemcp-workspace"),
+    );
   });
 });

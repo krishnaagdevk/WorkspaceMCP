@@ -10,11 +10,7 @@ export interface SystemPromptInput {
   todosSummary?: string;
 }
 
-const INSTRUCTION_CANDIDATES = [
-  "AGENTS.md",
-  "CLAUDE.md",
-  ".workspacemcp/instructions.md",
-];
+const INSTRUCTION_CANDIDATES = ["AGENTS.md", "CLAUDE.md", ".workspacemcp/instructions.md"];
 
 export async function loadProjectInstructions(workspaceRoot: string): Promise<string | undefined> {
   for (const rel of INSTRUCTION_CANDIDATES) {
@@ -50,9 +46,7 @@ export function buildAgentSystemPrompt(input: SystemPromptInput): string {
     sections.push(`## Project Context\n${input.projectContextSummary}`);
   }
   if (input.gitBranch || input.gitStatus) {
-    sections.push(
-      `## Git\n${[input.gitBranch, input.gitStatus].filter(Boolean).join("\n")}`
-    );
+    sections.push(`## Git\n${[input.gitBranch, input.gitStatus].filter(Boolean).join("\n")}`);
   }
   if (input.repoMap) {
     sections.push(`## Repo Map\n${input.repoMap.slice(0, 4000)}`);

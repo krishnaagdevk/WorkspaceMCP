@@ -27,7 +27,7 @@ function sleep(ms: number): Promise<void> {
 export async function startNgrokTunnel(
   localPort: number,
   options: NgrokTunnelOptions,
-  log: Logger
+  log: Logger,
 ): Promise<NgrokTunnelHandle> {
   const authtoken = options.authtoken?.trim();
   if (!authtoken) {
@@ -44,7 +44,7 @@ export async function startNgrokTunnel(
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
         log.error(
-          `ngrok static domain attempt ${attempt + 1} failed (${staticDomain}): ${message}`
+          `ngrok static domain attempt ${attempt + 1} failed (${staticDomain}): ${message}`,
         );
         if (attempt < STATIC_DOMAIN_BACKOFFS_MS.length) {
           const delay = STATIC_DOMAIN_BACKOFFS_MS[attempt];
@@ -56,7 +56,7 @@ export async function startNgrokTunnel(
     if (!options.allowEphemeralFallback) {
       throw new Error(
         `Could not bind ngrok static domain "${staticDomain}". ` +
-          `Random ephemeral fallback is disabled (enable workspacemcp.ngrok.allowEphemeralFallback to allow it).`
+          `Random ephemeral fallback is disabled (enable workspacemcp.ngrok.allowEphemeralFallback to allow it).`,
       );
     }
     log.info("Falling back to ephemeral ngrok URL…");
@@ -70,7 +70,7 @@ async function connectNgrok(
   authtoken: string,
   log: Logger,
   domain: string | undefined,
-  domainMode: NgrokDomainMode
+  domainMode: NgrokDomainMode,
 ): Promise<NgrokTunnelHandle> {
   let listener: Listener;
   try {

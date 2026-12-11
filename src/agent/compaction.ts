@@ -17,7 +17,7 @@ export function estimateMessagesTokens(messages: LlmMessage[]): number {
  */
 export function compactMessages(
   messages: LlmMessage[],
-  contextWindowTokens = 128_000
+  contextWindowTokens = 128_000,
 ): LlmMessage[] {
   const threshold = Math.floor(contextWindowTokens * 0.7);
   if (estimateMessagesTokens(messages) <= threshold) {

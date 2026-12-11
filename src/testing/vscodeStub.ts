@@ -8,7 +8,10 @@ export interface RecordedPrompt {
   answer: string | undefined;
 }
 
-type PromptAnswer = string | undefined | ((prompt: { message: string; modal: boolean; items: string[] }) => string | undefined);
+type PromptAnswer =
+  | string
+  | undefined
+  | ((prompt: { message: string; modal: boolean; items: string[] }) => string | undefined);
 
 const configValues = new Map<string, unknown>();
 const promptAnswerQueue: PromptAnswer[] = [];
@@ -65,7 +68,7 @@ export class Uri {
     uriPath: string,
     query: string,
     fragment: string,
-    fsPath?: string
+    fsPath?: string,
   ) {
     this.scheme = scheme;
     this.authority = authority;
@@ -91,7 +94,7 @@ export class Uri {
         url.pathname,
         url.search.replace(/^\?/, ""),
         url.hash.replace(/^#/, ""),
-        scheme === "file" ? url.pathname : url.pathname
+        scheme === "file" ? url.pathname : url.pathname,
       );
     } catch {
       return new Uri("file", "", value, "", "", value);
@@ -139,7 +142,7 @@ export class EventEmitter<T> {
 export class Position {
   constructor(
     readonly line: number,
-    readonly character: number
+    readonly character: number,
   ) {}
 }
 
@@ -147,7 +150,12 @@ export class Range {
   readonly start: Position;
   readonly end: Position;
 
-  constructor(startLine: number | Position, startChar: number | Position, endLine?: number, endChar?: number) {
+  constructor(
+    startLine: number | Position,
+    startChar: number | Position,
+    endLine?: number,
+    endChar?: number,
+  ) {
     if (startLine instanceof Position && startChar instanceof Position) {
       this.start = startLine;
       this.end = startChar;
@@ -161,7 +169,7 @@ export class Range {
 export class Location {
   constructor(
     readonly uri: Uri,
-    readonly range: Range
+    readonly range: Range,
   ) {}
 }
 
@@ -177,7 +185,10 @@ export class WorkspaceEdit {
   }
 
   entries(): Array<[Uri, Array<{ range?: Range; newText?: string }>]> {
-    const grouped = new Map<string, { uri: Uri; list: Array<{ range?: Range; newText?: string }> }>();
+    const grouped = new Map<
+      string,
+      { uri: Uri; list: Array<{ range?: Range; newText?: string }> }
+    >();
     for (const e of this.edits) {
       const key = e.uri.toString();
       let entry = grouped.get(key);
@@ -266,7 +277,11 @@ export const workspace = {
   },
 };
 
-function handleMessage(message: string, optionsOrItem?: unknown, ...rest: unknown[]): Promise<string | undefined> {
+function handleMessage(
+  message: string,
+  optionsOrItem?: unknown,
+  ...rest: unknown[]
+): Promise<string | undefined> {
   let modal = false;
   const items: string[] = [];
   if (optionsOrItem && typeof optionsOrItem === "object" && !Array.isArray(optionsOrItem)) {

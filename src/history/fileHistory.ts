@@ -10,7 +10,7 @@ const { diff3Merge } = require("node-diff3") as {
   diff3Merge: (
     a: string[],
     o: string[],
-    b: string[]
+    b: string[],
   ) => Array<{ ok: string[] } | { conflict: unknown }>;
 };
 import { isSensitivePath } from "../security/sensitivePathDetector.js";
@@ -68,7 +68,7 @@ function sha256(content: string): string {
 
 export function computeLineDiffStatsAndHunks(
   before: string,
-  after: string
+  after: string,
 ): { stats: { added: number; removed: number }; hunks: FileHunk[] } {
   if (before === after) {
     return { stats: { added: 0, removed: 0 }, hunks: [] };
@@ -104,7 +104,7 @@ export function revertHunkThreeWay(
   currentText: string,
   beforeText: string,
   afterText: string,
-  hunkIndex: number
+  hunkIndex: number,
 ): { ok: true; content: string } | { ok: false; conflict: boolean; reason: string } {
   const patch = structuredPatch("before", "after", beforeText, afterText, "", "", { context: 0 });
   const targetHunk = patch.hunks[hunkIndex];
@@ -155,7 +155,7 @@ export function revertHunkThreeWay(
 export function computeAiEditedLineRanges(
   afterText: string,
   currentText: string,
-  hunks: FileHunk[]
+  hunks: FileHunk[],
 ): Array<{ startLine: number; endLine: number; hunkIndex: number }> {
   if (hunks.length === 0) {
     return [];
@@ -167,7 +167,7 @@ export function computeAiEditedLineRanges(
         const startLine = Math.max(0, h.newStart - 1);
         const endLine = Math.min(
           currentLineCount - 1,
-          Math.max(startLine, startLine + Math.max(1, h.newLines) - 1)
+          Math.max(startLine, startLine + Math.max(1, h.newLines) - 1),
         );
         return { startLine, endLine, hunkIndex };
       })
@@ -191,7 +191,7 @@ export function computeAiEditedLineRanges(
       const shiftedStart = Math.max(0, h.newStart - 1 + shiftForLine(h.newStart));
       const endLine = Math.min(
         currentLineCount - 1,
-        Math.max(shiftedStart, shiftedStart + Math.max(1, h.newLines) - 1)
+        Math.max(shiftedStart, shiftedStart + Math.max(1, h.newLines) - 1),
       );
       return { startLine: shiftedStart, endLine, hunkIndex };
     })
@@ -201,7 +201,7 @@ export function computeAiEditedLineRanges(
 export function buildRevisionUriString(
   projectId: string,
   hash: string | null,
-  displayPath: string
+  displayPath: string,
 ): string {
   const safeHash = hash ?? "empty";
   return `workspacemcp-rev:/${encodeURIComponent(displayPath)}?project=${encodeURIComponent(projectId)}&hash=${encodeURIComponent(safeHash)}`;
@@ -210,7 +210,7 @@ export function buildRevisionUriString(
 export function formatUnifiedPatch(
   filePath: string,
   beforeText: string,
-  afterText: string
+  afterText: string,
 ): string {
   return createTwoFilesPatch(`a/${filePath}`, `b/${filePath}`, beforeText, afterText, "", "", {
     context: 3,
@@ -320,8 +320,10 @@ export class FileHistoryStore {
 
   recordChange(input: RecordFileChangeInput): FileRevision | undefined {
     const sensitive = isSensitivePath(input.path);
-    const beforeHash = !sensitive && !input.binary && input.before !== null ? sha256(input.before) : null;
-    const afterHash = !sensitive && !input.binary && input.after !== null ? sha256(input.after) : null;
+    const beforeHash =
+      !sensitive && !input.binary && input.before !== null ? sha256(input.before) : null;
+    const afterHash =
+      !sensitive && !input.binary && input.after !== null ? sha256(input.after) : null;
 
     if (
       !input.binary &&
@@ -385,9 +387,7 @@ export class FileHistoryStore {
 
   getRevisions(relativePath?: string, limit = 50): FileRevision[] {
     const norm = relativePath?.replace(/\\/g, "/");
-    const filtered = norm
-      ? this.revisions.filter((r) => r.path === norm)
-      : this.revisions;
+    const filtered = norm ? this.revisions.filter((r) => r.path === norm) : this.revisions;
     return filtered.slice(-limit).reverse();
   }
 
@@ -456,7 +456,9 @@ export class FileHistoryStore {
     const trimmed = this.trimInMemory();
     if (trimmed) {
       await fs.mkdir(this.historyDir, { recursive: true });
-      const body = this.revisions.map((r) => JSON.stringify(r)).join("\n") + (this.revisions.length ? "\n" : "");
+      const body =
+        this.revisions.map((r) => JSON.stringify(r)).join("\n") +
+        (this.revisions.length ? "\n" : "");
       await fs.writeFile(this.indexPath, body, "utf8").catch(() => undefined);
     }
     await this.gcOrphanBlobs();

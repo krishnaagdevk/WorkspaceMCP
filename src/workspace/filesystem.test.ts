@@ -30,10 +30,7 @@ describe("WorkspaceFilesystem", () => {
   });
 
   it("createFileOnly refuses existing files", async () => {
-    await assert.rejects(
-      () => fsApi.createFileOnly("hello.js", "x"),
-      /File already exists/
-    );
+    await assert.rejects(() => fsApi.createFileOnly("hello.js", "x"), /File already exists/);
   });
 
   it("writeFileAtomic rejects stale snapshot after concurrent change", async () => {
@@ -41,15 +38,12 @@ describe("WorkspaceFilesystem", () => {
     await fs.writeFile(path.join(tmpRoot, "hello.js"), "changed", "utf8");
     await assert.rejects(
       () => fsApi.writeFileAtomic("hello.js", "new", { expectedPrevious: snapshot }),
-      /File changed while the operation was awaiting approval/
+      /File changed while the operation was awaiting approval/,
     );
   });
 
   it("deleteFile rejects directories", async () => {
-    await assert.rejects(
-      () => fsApi.deleteFile("src"),
-      /delete_file cannot delete directories/
-    );
+    await assert.rejects(() => fsApi.deleteFile("src"), /delete_file cannot delete directories/);
   });
 
   it("lists directory entries sorted with directories first", async () => {
@@ -73,5 +67,15 @@ describe("WorkspaceFilesystem", () => {
     assert.equal(await fsApi.fileExists("assets/copy.bin"), false);
     const moved = await fs.readFile(path.join(fsApi.root, "moved", "final.bin"));
     assert.deepEqual(moved, bin);
+  });
+});
+
+describe("WorkspaceFilesystem dot-prefixed names", () => {
+  it("allows files whose names start with two dots", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "wsmcp-dots-"));
+    await fs.writeFile(path.join(root, "..notes.txt"), "hi");
+    const api = await WorkspaceFilesystem.create(root);
+    assert.equal(await api.readFile("..notes.txt"), "hi");
+    await fs.rm(root, { recursive: true, force: true });
   });
 });

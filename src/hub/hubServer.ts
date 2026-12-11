@@ -82,7 +82,10 @@ function extractBearerOrQueryToken(req: http.IncomingMessage, url: URL): string 
   if (customVal?.trim()) {
     return customVal.trim();
   }
-  const queryToken = url.searchParams.get("access_token") ?? url.searchParams.get("token") ?? url.searchParams.get("api_key");
+  const queryToken =
+    url.searchParams.get("access_token") ??
+    url.searchParams.get("token") ??
+    url.searchParams.get("api_key");
   return queryToken?.trim() || undefined;
 }
 
@@ -90,7 +93,7 @@ function sendJson(
   res: http.ServerResponse,
   status: number,
   payload: unknown,
-  extraHeaders?: Record<string, string>
+  extraHeaders?: Record<string, string>,
 ): void {
   if (res.headersSent) {
     return;
@@ -140,13 +143,17 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
   const initialAuth = await readHubAuth(baseDir);
   let sharedTokenHash = options.sharedTokenHash ?? initialAuth.sharedTokenHash;
   let namedTokenHashes = new Set(options.namedTokenHashes ?? initialAuth.namedTokenHashes);
-  const projectTokenHashes = new Map<string, string>(Object.entries(initialAuth.projectTokenHashes));
+  const projectTokenHashes = new Map<string, string>(
+    Object.entries(initialAuth.projectTokenHashes),
+  );
 
   let publicUrl = options.publicUrl;
   let publicProvider = options.publicProvider;
   let staticDomain = options.staticDomain;
   const configHash = options.configHash;
-  let tunnelState: "connected" | "reconnecting" | "error" | "stopped" = publicUrl ? "connected" : "stopped";
+  let tunnelState: "connected" | "reconnecting" | "error" | "stopped" = publicUrl
+    ? "connected"
+    : "stopped";
   const allowedOrigins = options.allowedOrigins ?? [];
   const idleShutdownMs = options.idleShutdownMs ?? 60_000;
   const healthIntervalMs = options.healthIntervalMs ?? 15_000;
@@ -170,14 +177,13 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
         namedTokenHashes: Array.from(namedTokenHashes),
         projectTokenHashes: projectObj,
       },
-      baseDir
+      baseDir,
     );
   };
 
   const getClientRateLimitKey = (req: http.IncomingMessage): string => {
     const remote = req.socket.remoteAddress ?? "unknown";
-    const isLoopback =
-      remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+    const isLoopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
     if (isLoopback) {
       const fwd = req.headers["x-forwarded-for"];
       const fwdVal = Array.isArray(fwd) ? fwd[0] : fwd;
@@ -322,7 +328,7 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
     entry: RegisteredWindowEntry,
     targetPathAndQuery: string,
     preReadBody?: Buffer,
-    rpcId: string | number | null = null
+    rpcId: string | number | null = null,
   ): Promise<void> => {
     const targetUrl = `http://127.0.0.1:${entry.port}${targetPathAndQuery}`;
     let body: Buffer | undefined = preReadBody;
@@ -360,7 +366,10 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
     }
 
     const controller = new AbortController();
-    const timeoutHandle = setTimeout(() => controller.abort(new Error("UPSTREAM_TIMEOUT")), upstreamTimeoutMs);
+    const timeoutHandle = setTimeout(
+      () => controller.abort(new Error("UPSTREAM_TIMEOUT")),
+      upstreamTimeoutMs,
+    );
     const onClientClose = () => {
       if (!res.writableFinished) {
         controller.abort(new Error("CLIENT_DISCONNECTED"));
@@ -390,7 +399,7 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
         res.writeHead(upstream.status, responseHeaders);
         res.end(responseBuf);
       }
-    } catch (err: unknown) {
+    } catch {
       if (res.writableEnded || controller.signal.reason?.message === "CLIENT_DISCONNECTED") {
         return;
       }
@@ -436,17 +445,28 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
     res: http.ServerResponse,
     url: URL,
     pathInfo: RoutePathInfo,
-    targetSubPath: string
+    targetSubPath: string,
   ): Promise<void> => {
-    const tunnelHost = publicUrl ? (() => { try { return new URL(publicUrl).hostname; } catch { return undefined; } })() : undefined;
+    const tunnelHost = publicUrl
+      ? (() => {
+          try {
+            return new URL(publicUrl).hostname;
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined;
     if (!isAllowedOrigin(req, { tunnelHost, allowedOrigins })) {
-      options.log?.warn(`Rejected Hub request due to disallowed Origin: ${String(req.headers.origin)}`);
+      options.log?.warn(
+        `Rejected Hub request due to disallowed Origin: ${String(req.headers.origin)}`,
+      );
       sendJson(res, 403, { error: "ORIGIN_NOT_ALLOWED", message: "Origin not allowed." });
       return;
     }
 
     const origin = getHubRequestOrigin(req);
-    const metaSuffix = pathInfo.mode === "locked" ? `/p/${encodeURIComponent(pathInfo.slug)}/mcp` : "";
+    const metaSuffix =
+      pathInfo.mode === "locked" ? `/p/${encodeURIComponent(pathInfo.slug)}/mcp` : "";
     const wwwAuth = {
       "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource${metaSuffix}"`,
     };
@@ -470,7 +490,7 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
           message:
             "Authentication required. Re-copy your MCP config or token from the WorkspaceMCP sidebar in VS Code (or re-authorize via OAuth).",
         },
-        wwwAuth
+        wwwAuth,
       );
       return;
     }
@@ -558,7 +578,7 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
         !Array.isArray(parsedBody) &&
         "id" in parsedBody
         ? ((parsedBody as { id?: string | number | null }).id ?? null)
-        : null
+        : null,
     );
   };
 
@@ -599,7 +619,10 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
       const rawBody = await readRawBody(req, maxBodyBytes);
       let parsed: Record<string, unknown> = {};
       try {
-        parsed = rawBody.length > 0 ? (JSON.parse(rawBody.toString("utf8")) as Record<string, unknown>) : {};
+        parsed =
+          rawBody.length > 0
+            ? (JSON.parse(rawBody.toString("utf8")) as Record<string, unknown>)
+            : {};
       } catch {
         sendJson(res, 400, { error: "INVALID_JSON" });
         return;
@@ -614,12 +637,16 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
         }
         if (Array.isArray(parsed.namedTokenHashes)) {
           namedTokenHashes = new Set(
-            parsed.namedTokenHashes.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+            parsed.namedTokenHashes.filter(
+              (x): x is string => typeof x === "string" && x.trim().length > 0,
+            ),
           );
         }
         if (parsed.projectTokenHashes && typeof parsed.projectTokenHashes === "object") {
           projectTokenHashes.clear();
-          for (const [slug, h] of Object.entries(parsed.projectTokenHashes as Record<string, unknown>)) {
+          for (const [slug, h] of Object.entries(
+            parsed.projectTokenHashes as Record<string, unknown>,
+          )) {
             if (typeof h === "string" && h.trim()) {
               projectTokenHashes.set(slug, h.trim());
             }
@@ -653,7 +680,9 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
         }
         if (Array.isArray(parsed.namedTokenHashes)) {
           namedTokenHashes = new Set(
-            parsed.namedTokenHashes.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+            parsed.namedTokenHashes.filter(
+              (x): x is string => typeof x === "string" && x.trim().length > 0,
+            ),
           );
           authDirty = true;
         }
@@ -674,7 +703,8 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
           dirty: typeof parsed.dirty === "boolean" ? parsed.dirty : existing?.dirty,
           port,
           pid,
-          exposed: typeof parsed.exposed === "boolean" ? parsed.exposed : (existing?.exposed ?? true),
+          exposed:
+            typeof parsed.exposed === "boolean" ? parsed.exposed : (existing?.exposed ?? true),
           startedAt: existing?.startedAt ?? new Date(now).toISOString(),
           lastHeartbeat: now,
         };

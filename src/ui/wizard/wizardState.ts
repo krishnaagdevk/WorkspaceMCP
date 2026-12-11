@@ -1,13 +1,7 @@
 import type { ToolProfile } from "../../mcp/toolDefinitions.js";
 
 export type WizardClientId =
-  | "claude"
-  | "gemini-web"
-  | "gemini-cli"
-  | "chatgpt"
-  | "grok"
-  | "kimi"
-  | "other";
+  "claude" | "gemini-web" | "gemini-cli" | "chatgpt" | "grok" | "kimi" | "other";
 
 export type WizardReachability = "public" | "local";
 export type WizardAuthMethod = "oauth" | "url-token" | "bearer-header";

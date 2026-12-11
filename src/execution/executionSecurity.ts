@@ -8,16 +8,19 @@ export async function authorizeCommand(
   command: string,
   toolName: string,
   shell?: string,
-  scriptTrustContext?: { root: string; cwd: string }
+  scriptTrustContext?: { root: string; cwd: string },
 ): Promise<CommandClassification> {
   if (permissions.isToolBlocked(toolName)) {
-    throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Command execution denied by Configure Permissions.");
+    throw new WorkspaceMCPError(
+      "USER_PERMISSION_DENIED",
+      "Command execution denied by Configure Permissions.",
+    );
   }
   const classification = classifyCommand(command);
   if (classification.risk === "block") {
     throw new WorkspaceMCPError(
       "COMMAND_BLOCKED",
-      classification.reason ?? "Command is not allowed."
+      classification.reason ?? "Command is not allowed.",
     );
   }
   if (classification.risk === "approval" || Boolean(shell?.trim())) {
@@ -26,10 +29,13 @@ export async function authorizeCommand(
         scriptTrustContext.root,
         scriptTrustContext.cwd,
         [{ name: "script", command }],
-        toolName
+        toolName,
       );
       if (decision === "deny") {
-        throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Command execution denied by the user.");
+        throw new WorkspaceMCPError(
+          "USER_PERMISSION_DENIED",
+          "Command execution denied by the user.",
+        );
       }
       return classification;
     }
@@ -37,14 +43,12 @@ export async function authorizeCommand(
     const reason = shell?.trim()
       ? `${classification.reason ? `${classification.reason} ` : ""}(Custom shell: ${shell.trim()})`
       : classification.reason;
-    const decision = await permissions.requestCommandPermission(
-      command,
-      toolName,
-      reason,
-      shell
-    );
+    const decision = await permissions.requestCommandPermission(command, toolName, reason, shell);
     if (decision === "deny") {
-      throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Command execution denied by the user.");
+      throw new WorkspaceMCPError(
+        "USER_PERMISSION_DENIED",
+        "Command execution denied by the user.",
+      );
     }
   }
   return classification;

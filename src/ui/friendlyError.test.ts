@@ -38,7 +38,9 @@ describe("formatFriendlyError", () => {
   });
 
   test("formats generic MCP startup failure cleanly without stack trace", () => {
-    const err = formatFriendlyError("Unexpected internal error in startHttpServer: Error at line 42");
+    const err = formatFriendlyError(
+      "Unexpected internal error in startHttpServer: Error at line 42",
+    );
     assert.ok(err);
     assert.equal(err.type, "generic");
     assert.equal(err.message, "WorkspaceMCP couldn't start the MCP server.");

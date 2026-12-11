@@ -5,8 +5,23 @@ import { selectSymbolForReplacement, type FlatSymbolEntry } from "./symbolSelect
 describe("selectSymbolForReplacement", () => {
   const symbols: FlatSymbolEntry[] = [
     { name: "Foo", kind: "Class", startLine: 1, startCharacter: 1, endLine: 20, endCharacter: 1 },
-    { name: "run", kind: "Method", containerName: "Foo", startLine: 5, startCharacter: 3, endLine: 10, endCharacter: 3 },
-    { name: "run", kind: "Function", startLine: 25, startCharacter: 1, endLine: 30, endCharacter: 1 },
+    {
+      name: "run",
+      kind: "Method",
+      containerName: "Foo",
+      startLine: 5,
+      startCharacter: 3,
+      endLine: 10,
+      endCharacter: 3,
+    },
+    {
+      name: "run",
+      kind: "Function",
+      startLine: 25,
+      startCharacter: 1,
+      endLine: 30,
+      endCharacter: 1,
+    },
   ];
 
   it("selects unique symbol by exact name and kind", () => {

@@ -9,11 +9,43 @@ import { evaluateSensitivePath } from "../security/sensitivePathDetector.js";
 import { getConfiguredSensitiveRules } from "../security/securityEngine.js";
 
 const BINARY_EXTENSIONS = new Set([
-  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".svgz",
-  ".pdf", ".zip", ".gz", ".tar", ".tgz", ".7z", ".rar", ".vsix", ".kplugin",
-  ".woff", ".woff2", ".ttf", ".eot", ".otf",
-  ".exe", ".dll", ".so", ".dylib", ".bin", ".wasm", ".node",
-  ".mp3", ".mp4", ".wav", ".mov", ".avi", ".mkv", ".sqlite", ".db",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".ico",
+  ".bmp",
+  ".svgz",
+  ".pdf",
+  ".zip",
+  ".gz",
+  ".tar",
+  ".tgz",
+  ".7z",
+  ".rar",
+  ".vsix",
+  ".kplugin",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".eot",
+  ".otf",
+  ".exe",
+  ".dll",
+  ".so",
+  ".dylib",
+  ".bin",
+  ".wasm",
+  ".node",
+  ".mp3",
+  ".mp4",
+  ".wav",
+  ".mov",
+  ".avi",
+  ".mkv",
+  ".sqlite",
+  ".db",
 ]);
 
 function isBinaryExtension(filePath: string): boolean {
@@ -66,7 +98,7 @@ function clipLine(text: string, maxChars = MAX_LINE_CHARS): string {
 }
 
 async function loadGitignoreMatcher(
-  workspaceRoot: string
+  workspaceRoot: string,
 ): Promise<((relPath: string, isDir: boolean) => boolean) | undefined> {
   try {
     const raw = await fs.readFile(path.join(workspaceRoot, ".gitignore"), "utf8");
@@ -114,7 +146,7 @@ export async function searchInWorkspace(
   fsApi: WorkspaceFilesystem,
   query: string,
   scopePath?: string,
-  options?: SearchOptions
+  options?: SearchOptions,
 ): Promise<SearchMatch[]> {
   if (!query.trim()) {
     return [];
@@ -160,7 +192,9 @@ export async function searchInWorkspace(
       const rules = getConfiguredSensitiveRules();
       const evalRes = evaluateSensitivePath(displayScope, rules);
       if (evalRes.hardDenied) {
-        throw new Error("SENSITIVE_ACCESS_DENIED: This file is blocked by your WorkspaceMCP deny rules.");
+        throw new Error(
+          "SENSITIVE_ACCESS_DENIED: This file is blocked by your WorkspaceMCP deny rules.",
+        );
       }
       if ((evalRes.sensitive || isSensitivePath(displayScope)) && !allowSensitive) {
         throw new Error("Sensitive file search requires user approval before reading.");
@@ -175,39 +209,41 @@ export async function searchInWorkspace(
         maxFileBytes,
         includeMatcher,
         contextLines,
-        gitignoreMatcher
+        gitignoreMatcher,
       );
       return matches;
     }
 
     if (stat.isDirectory()) {
       const rgBin = !allowSensitive ? findVsCodeRipgrep() : undefined;
-  if (rgBin && contextLines === 0) {
-    try {
-      const rgMatches = await searchWithRipgrep(
-        rgBin,
-        workspaceRoot,
-        scopePath ? await fsApi.resolveRelativePath(normalizeRelativePath(scopePath)) : workspaceRoot,
-        query,
-        {
-          isRegex: options?.isRegex,
-          caseSensitive,
-          include: options?.include,
-          maxMatches,
-          respectGitignore: options?.respectGitignore,
-          maxFileBytes,
-          allowSensitive,
+      if (rgBin && contextLines === 0) {
+        try {
+          const rgMatches = await searchWithRipgrep(
+            rgBin,
+            workspaceRoot,
+            scopePath
+              ? await fsApi.resolveRelativePath(normalizeRelativePath(scopePath))
+              : workspaceRoot,
+            query,
+            {
+              isRegex: options?.isRegex,
+              caseSensitive,
+              include: options?.include,
+              maxMatches,
+              respectGitignore: options?.respectGitignore,
+              maxFileBytes,
+              allowSensitive,
+            },
+          );
+          if (rgMatches !== undefined) {
+            return rgMatches;
+          }
+        } catch {
+          // fall back to JS walker
         }
-      );
-      if (rgMatches !== undefined) {
-        return rgMatches;
       }
-    } catch {
-      // fall back to JS walker
-    }
-  }
 
-  await walkAndSearch(
+      await walkAndSearch(
         abs,
         workspaceRoot,
         matchLine,
@@ -217,7 +253,7 @@ export async function searchInWorkspace(
         maxFileBytes,
         includeMatcher,
         contextLines,
-        gitignoreMatcher
+        gitignoreMatcher,
       );
       return matches;
     }
@@ -229,7 +265,9 @@ export async function searchInWorkspace(
       const rgMatches = await searchWithRipgrep(
         rgBin,
         workspaceRoot,
-        scopePath ? await fsApi.resolveRelativePath(normalizeRelativePath(scopePath)) : workspaceRoot,
+        scopePath
+          ? await fsApi.resolveRelativePath(normalizeRelativePath(scopePath))
+          : workspaceRoot,
         query,
         {
           isRegex: options?.isRegex,
@@ -239,7 +277,7 @@ export async function searchInWorkspace(
           respectGitignore: options?.respectGitignore,
           maxFileBytes,
           allowSensitive,
-        }
+        },
       );
       if (rgMatches !== undefined) {
         return rgMatches;
@@ -259,7 +297,7 @@ export async function searchInWorkspace(
     maxFileBytes,
     includeMatcher,
     contextLines,
-    gitignoreMatcher
+    gitignoreMatcher,
   );
   return matches;
 }
@@ -274,7 +312,7 @@ async function walkAndSearch(
   maxFileBytes: number,
   includeMatcher?: RegExp,
   contextLines: number = 0,
-  gitignoreMatcher?: (relPath: string, isDir: boolean) => boolean
+  gitignoreMatcher?: (relPath: string, isDir: boolean) => boolean,
 ): Promise<void> {
   const dirQueue: string[] = [startDir];
 
@@ -301,16 +339,20 @@ async function walkAndSearch(
           }
           const relEntry = path.relative(workspaceRoot, full).replace(/\\/g, "/");
           if (entry.isDirectory()) {
-            if (!DEFAULT_IGNORE_DIRS.has(entry.name) && !(gitignoreMatcher?.(relEntry, true))) {
+            if (!DEFAULT_IGNORE_DIRS.has(entry.name) && !gitignoreMatcher?.(relEntry, true)) {
               dirQueue.push(full);
             }
           } else if (entry.isFile()) {
-            if (!isIgnoredTempOrPackageFile(entry.name) && !isBinaryExtension(entry.name) && !gitignoreMatcher?.(relEntry, false)) {
+            if (
+              !isIgnoredTempOrPackageFile(entry.name) &&
+              !isBinaryExtension(entry.name) &&
+              !gitignoreMatcher?.(relEntry, false)
+            ) {
               candidateFiles.push(full);
             }
           }
         }
-      })
+      }),
     );
 
     for (let i = 0; i < candidateFiles.length && matches.length < maxMatches; i += 16) {
@@ -327,9 +369,9 @@ async function walkAndSearch(
             maxFileBytes,
             includeMatcher,
             contextLines,
-            gitignoreMatcher
-          )
-        )
+            gitignoreMatcher,
+          ),
+        ),
       );
     }
   }
@@ -345,7 +387,7 @@ async function searchFile(
   maxFileBytes: number,
   includeMatcher?: RegExp,
   contextLines: number = 0,
-  gitignoreMatcher?: (relPath: string, isDir: boolean) => boolean
+  gitignoreMatcher?: (relPath: string, isDir: boolean) => boolean,
 ): Promise<void> {
   if (matches.length >= maxMatches) {
     return;
@@ -386,7 +428,10 @@ async function searchFile(
         const ctx: string[] | undefined =
           contextLines > 0
             ? lines
-                .slice(Math.max(0, idx - contextLines), Math.min(lines.length, idx + contextLines + 1))
+                .slice(
+                  Math.max(0, idx - contextLines),
+                  Math.min(lines.length, idx + contextLines + 1),
+                )
                 .map((l, offset) => {
                   const lineNo = Math.max(0, idx - contextLines) + offset + 1;
                   return `${lineNo}: ${clipLine(l.trimEnd())}`;
@@ -418,7 +463,7 @@ async function searchWithRipgrep(
     respectGitignore?: boolean;
     maxFileBytes: number;
     allowSensitive: boolean;
-  }
+  },
 ): Promise<SearchMatch[] | undefined> {
   const args = [
     "--json",

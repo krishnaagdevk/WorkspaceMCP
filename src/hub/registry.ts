@@ -88,7 +88,9 @@ export async function getOrCreateHubSecret(baseDir: string = defaultHubBaseDir()
   return secret;
 }
 
-export async function readHubRegistry(baseDir: string = defaultHubBaseDir()): Promise<HubRegistryData> {
+export async function readHubRegistry(
+  baseDir: string = defaultHubBaseDir(),
+): Promise<HubRegistryData> {
   const filePath = hubRegistryPath(baseDir);
   try {
     const raw = await fs.readFile(filePath, "utf8");
@@ -96,7 +98,12 @@ export async function readHubRegistry(baseDir: string = defaultHubBaseDir()): Pr
     const windows: Record<string, RegisteredWindowEntry> = {};
     if (parsed.windows && typeof parsed.windows === "object") {
       for (const [key, val] of Object.entries(parsed.windows)) {
-        if (val && typeof val === "object" && typeof val.slug === "string" && typeof val.port === "number") {
+        if (
+          val &&
+          typeof val === "object" &&
+          typeof val.slug === "string" &&
+          typeof val.port === "number"
+        ) {
           windows[key] = {
             slug: val.slug,
             name: typeof val.name === "string" && val.name ? val.name : val.slug,
@@ -124,7 +131,7 @@ export async function readHubRegistry(baseDir: string = defaultHubBaseDir()): Pr
 
 export async function writeHubRegistry(
   data: HubRegistryData,
-  baseDir: string = defaultHubBaseDir()
+  baseDir: string = defaultHubBaseDir(),
 ): Promise<void> {
   await fs.mkdir(baseDir, { recursive: true, mode: 0o700 });
   const filePath = hubRegistryPath(baseDir);
@@ -137,7 +144,7 @@ export async function writeHubRegistry(
  */
 export async function updateHubRegistry<T>(
   mutator: (data: HubRegistryData) => T | Promise<T>,
-  baseDir: string = defaultHubBaseDir()
+  baseDir: string = defaultHubBaseDir(),
 ): Promise<T> {
   return withFileLock(hubRegistryLockPath(baseDir), async () => {
     const current = await readHubRegistry(baseDir);
@@ -153,7 +160,8 @@ export async function readHubAuth(baseDir: string = defaultHubBaseDir()): Promis
     const parsed = JSON.parse(raw) as Partial<HubAuthData>;
     return {
       version: 1,
-      sharedTokenHash: typeof parsed.sharedTokenHash === "string" ? parsed.sharedTokenHash : undefined,
+      sharedTokenHash:
+        typeof parsed.sharedTokenHash === "string" ? parsed.sharedTokenHash : undefined,
       namedTokenHashes: Array.isArray(parsed.namedTokenHashes)
         ? parsed.namedTokenHashes.filter((x): x is string => typeof x === "string")
         : [],
@@ -169,7 +177,7 @@ export async function readHubAuth(baseDir: string = defaultHubBaseDir()): Promis
 
 export async function writeHubAuth(
   data: HubAuthData,
-  baseDir: string = defaultHubBaseDir()
+  baseDir: string = defaultHubBaseDir(),
 ): Promise<void> {
   await fs.mkdir(baseDir, { recursive: true, mode: 0o700 });
   const filePath = hubAuthPath(baseDir);
@@ -193,7 +201,7 @@ export function isProcessAlive(pid: number): boolean {
 export async function withFileLock<T>(
   lockFile: string,
   fn: () => Promise<T>,
-  timeoutMs: number = 5_000
+  timeoutMs: number = 5_000,
 ): Promise<T> {
   await fs.mkdir(path.dirname(lockFile), { recursive: true, mode: 0o700 });
   const deadline = Date.now() + timeoutMs;

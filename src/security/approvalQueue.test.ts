@@ -19,7 +19,7 @@ describe("ApprovalQueue", () => {
             resolve(d);
           });
         }),
-      { operation: "edit_file", target: "a.ts", client: "c1", risk: "normal" }
+      { operation: "edit_file", target: "a.ts", client: "c1", risk: "normal" },
     );
 
     const p2 = q.enqueue(
@@ -32,7 +32,7 @@ describe("ApprovalQueue", () => {
             resolve(d);
           });
         }),
-      { operation: "delete_file", target: "a.ts", client: "c1", risk: "high" }
+      { operation: "delete_file", target: "a.ts", client: "c1", risk: "high" },
     );
 
     const summary = q.resolveAllSafePending();
@@ -61,20 +61,27 @@ describe("ApprovalQueue", () => {
             new Promise<string>((resolve) => {
               q.registerExternalResolver(id, (d) => resolve(d));
             }),
-          { operation: "edit_file", target: `f${i}.ts`, client: "c1", risk: "normal", maxPending: 10 }
-        )
+          {
+            operation: "edit_file",
+            target: `f${i}.ts`,
+            client: "c1",
+            risk: "normal",
+            maxPending: 10,
+          },
+        ),
       );
     }
 
     await assert.rejects(
       () =>
-        q.enqueue(
-          "hash-11",
-          5000,
-          async () => "allow",
-          { operation: "edit_file", target: "f11.ts", client: "c1", risk: "normal", maxPending: 10 }
-        ),
-      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "APPROVAL_QUEUE_FULL"
+        q.enqueue("hash-11", 5000, async () => "allow", {
+          operation: "edit_file",
+          target: "f11.ts",
+          client: "c1",
+          risk: "normal",
+          maxPending: 10,
+        }),
+      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "APPROVAL_QUEUE_FULL",
     );
 
     q.resolveAllPending("deny");
@@ -92,13 +99,14 @@ describe("ApprovalQueue", () => {
 
     await assert.rejects(
       () =>
-        q.enqueue(
-          "hash-a",
-          5000,
-          async () => "allow",
-          { operation: "edit_file", target: "a.ts", client: "c1", risk: "normal", denyCooldownMs: 30_000 }
-        ),
-      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "RECENTLY_DENIED"
+        q.enqueue("hash-a", 5000, async () => "allow", {
+          operation: "edit_file",
+          target: "a.ts",
+          client: "c1",
+          risk: "normal",
+          denyCooldownMs: 30_000,
+        }),
+      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "RECENTLY_DENIED",
     );
 
     now += 1000;
@@ -114,13 +122,13 @@ describe("ApprovalQueue", () => {
 
     await assert.rejects(
       () =>
-        q.enqueue(
-          "hash-d",
-          5000,
-          async () => "allow",
-          { operation: "edit_file", target: "d.ts", client: "c1", risk: "normal" }
-        ),
-      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "USER_PERMISSION_DENIED"
+        q.enqueue("hash-d", 5000, async () => "allow", {
+          operation: "edit_file",
+          target: "d.ts",
+          client: "c1",
+          risk: "normal",
+        }),
+      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "USER_PERMISSION_DENIED",
     );
   });
 });

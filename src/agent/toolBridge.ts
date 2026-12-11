@@ -10,7 +10,7 @@ export interface AgentToolExecutor {
   callTool(
     name: string,
     args: Record<string, unknown>,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<{ text: string; isError: boolean }>;
   close(): Promise<void>;
 }
@@ -26,10 +26,7 @@ export class McpToolBridge implements AgentToolExecutor {
   private readonly serverTransport: InMemoryTransport;
   private connected = false;
 
-  constructor(
-    ctx: Omit<ToolHandlersContext, "getClientLabel">,
-    toolProfile: ToolProfile = "core"
-  ) {
+  constructor(ctx: Omit<ToolHandlersContext, "getClientLabel">, toolProfile: ToolProfile = "core") {
     this.server = new McpServer({
       name: "WorkspaceMCP",
       version: "1.0.0",
@@ -55,7 +52,7 @@ export class McpToolBridge implements AgentToolExecutor {
     this.serverTransport = serverTransport;
     this.client = new Client(
       { name: "WorkspaceMCP Agent", version: "1.0.0" },
-      { capabilities: {} }
+      { capabilities: {} },
     );
   }
 
@@ -81,7 +78,10 @@ export class McpToolBridge implements AgentToolExecutor {
       return {
         name: t.name,
         description: t.description ?? "",
-        inputSchema: (t.inputSchema ?? { type: "object", properties: {} }) as Record<string, unknown>,
+        inputSchema: (t.inputSchema ?? { type: "object", properties: {} }) as Record<
+          string,
+          unknown
+        >,
         readOnly,
       };
     });
@@ -90,17 +90,19 @@ export class McpToolBridge implements AgentToolExecutor {
   async callTool(
     name: string,
     args: Record<string, unknown>,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<{ text: string; isError: boolean }> {
     await this.ensureConnected();
     const res = await this.client.callTool(
       { name, arguments: args },
       undefined,
-      signal ? { signal } : undefined
+      signal ? { signal } : undefined,
     );
     const content = Array.isArray(res.content) ? res.content : [];
     const text = content
-      .map((c) => (typeof c === "object" && c && "text" in c ? String((c as { text: unknown }).text) : ""))
+      .map((c) =>
+        typeof c === "object" && c && "text" in c ? String((c as { text: unknown }).text) : "",
+      )
       .filter(Boolean)
       .join("\n");
     return { text: text || "(no output)", isError: Boolean(res.isError) };

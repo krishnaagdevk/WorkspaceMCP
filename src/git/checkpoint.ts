@@ -29,7 +29,7 @@ export interface RestorePreview {
 async function runGit(
   cwd: string,
   args: string[],
-  extraEnv?: Record<string, string>
+  extraEnv?: Record<string, string>,
 ): Promise<string> {
   const { stdout } = await execFileAsync("git", args, {
     cwd,
@@ -48,7 +48,7 @@ async function runGit(
 async function runGitRaw(
   cwd: string,
   args: string[],
-  extraEnv?: Record<string, string>
+  extraEnv?: Record<string, string>,
 ): Promise<string> {
   const { stdout } = await execFileAsync("git", args, {
     cwd,
@@ -73,7 +73,7 @@ async function assertGitRepo(cwd: string): Promise<void> {
   } catch {
     throw new WorkspaceMCPError(
       "NOT_A_GIT_REPO",
-      "Workspace is not a git repository. Use undo_edit to revert recent file changes."
+      "Workspace is not a git repository. Use undo_edit to revert recent file changes.",
     );
   }
 }
@@ -119,7 +119,7 @@ export async function createCheckpoint(cwd: string, label: string): Promise<GitC
   try {
     const hasHead = await runGit(cwd, ["rev-parse", "--verify", "HEAD"]).then(
       () => true,
-      () => false
+      () => false,
     );
     if (hasHead) {
       await runGit(cwd, ["read-tree", "HEAD"], env);
@@ -141,7 +141,9 @@ export async function createCheckpoint(cwd: string, label: string): Promise<GitC
     if (excludedSensitive.length > 0) {
       for (let i = 0; i < excludedSensitive.length; i += 50) {
         const chunk = excludedSensitive.slice(i, i + 50);
-        await runGit(cwd, ["rm", "--cached", "--ignore-unmatch", "--", ...chunk], env).catch(() => undefined);
+        await runGit(cwd, ["rm", "--cached", "--ignore-unmatch", "--", ...chunk], env).catch(
+          () => undefined,
+        );
       }
     }
 
@@ -229,7 +231,9 @@ export async function previewRestoreCheckpoint(cwd: string, id: string): Promise
     }
   }
 
-  const diffRaw = await runGitRaw(cwd, ["diff", "--name-status", "-z", found.commit]).catch(() => "");
+  const diffRaw = await runGitRaw(cwd, ["diff", "--name-status", "-z", found.commit]).catch(
+    () => "",
+  );
   const modified: string[] = [];
   const restored: string[] = [];
   if (diffRaw) {
@@ -263,7 +267,7 @@ export async function previewRestoreCheckpoint(cwd: string, id: string): Promise
 
 export async function restoreCheckpoint(
   cwd: string,
-  id: string
+  id: string,
 ): Promise<{ restoredCommit: string; beforeRestoreCheckpointId: string; preview: RestorePreview }> {
   const preview = await previewRestoreCheckpoint(cwd, id);
   const beforeCkpt = await createCheckpoint(cwd, "before-restore");

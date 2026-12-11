@@ -46,6 +46,8 @@ interface TrackedJob {
   donePromise: Promise<JobFinishedResult>;
 }
 
+const FINISHED_JOB_TTL_MS = 10 * 60_000;
+
 function tailText(stdout: string, stderr: string, maxChars = 4000): string {
   const combined = [stdout, stderr].filter(Boolean).join("\n").trim();
   if (!combined) {
@@ -129,6 +131,9 @@ export class JobManager {
       if (this.activeKeyToId.get(options.key) === jobId) {
         this.activeKeyToId.delete(options.key);
       }
+      // Keep finished jobs pollable briefly, then drop so jobsById cannot grow forever.
+      const evict = setTimeout(() => this.jobsById.delete(jobId), FINISHED_JOB_TTL_MS);
+      evict.unref?.();
     });
 
     this.jobsById.set(jobId, job);
@@ -190,7 +195,7 @@ export class JobManager {
 
   async pollJob(
     jobId: string,
-    waitMs = 25_000
+    waitMs = 25_000,
   ): Promise<{
     job_id: string;
     status: "running" | "done" | "failed" | "timed_out";

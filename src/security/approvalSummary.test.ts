@@ -4,11 +4,43 @@ import { formatApprovalSummary } from "./approvalSummary.js";
 
 test("LB-P3-T03: renders every operation type with all 5 parts and never offers session choice for High", () => {
   const cases = [
-    { who: "Claude", operation: "edit_file", target: "src/app.ts", risk: "Low" as const, addedLines: 4, removedLines: 2 },
-    { who: "ChatGPT", operation: "run_command", target: "npm install left-pad", risk: "High" as const },
-    { who: "Grok", operation: "delete_directory", target: "src/old/", risk: "High" as const, fileCount: 12, hasUndoSnapshot: true },
-    { who: "Grok", operation: "delete_directory", target: "src/huge/", risk: "High" as const, fileCount: 300, hasUndoSnapshot: false },
-    { who: "Gemini", operation: "read_file", target: ".env", risk: "High" as const, isSensitive: true },
+    {
+      who: "Claude",
+      operation: "edit_file",
+      target: "src/app.ts",
+      risk: "Low" as const,
+      addedLines: 4,
+      removedLines: 2,
+    },
+    {
+      who: "ChatGPT",
+      operation: "run_command",
+      target: "npm install left-pad",
+      risk: "High" as const,
+    },
+    {
+      who: "Grok",
+      operation: "delete_directory",
+      target: "src/old/",
+      risk: "High" as const,
+      fileCount: 12,
+      hasUndoSnapshot: true,
+    },
+    {
+      who: "Grok",
+      operation: "delete_directory",
+      target: "src/huge/",
+      risk: "High" as const,
+      fileCount: 300,
+      hasUndoSnapshot: false,
+    },
+    {
+      who: "Gemini",
+      operation: "read_file",
+      target: ".env",
+      risk: "High" as const,
+      isSensitive: true,
+    },
     { who: "Kimi", operation: "create_file", target: "src/new.ts", risk: "Low" as const },
   ];
 

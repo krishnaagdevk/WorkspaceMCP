@@ -10,7 +10,7 @@ function sleep(ms) {
 
 export function isDnsProbeFailure(message) {
   return /ENOTFOUND|ECONNREFUSED|getaddrinfo|Could not resolve host|nodename nor servname provided|Name or service not known/i.test(
-    message
+    message,
   );
 }
 
@@ -29,7 +29,7 @@ export async function waitForPublicDns(hostname, options = {}) {
       lastError = err instanceof Error ? err.message : String(err);
       if (process.env.CI === "true") {
         console.log(
-          `[WorkspaceMCP-CI] DNS wait ${attempt}/${attempts}: ${hostname} not resolvable yet (${lastError})`
+          `[WorkspaceMCP-CI] DNS wait ${attempt}/${attempts}: ${hostname} not resolvable yet (${lastError})`,
         );
       }
       if (attempt < attempts) {
@@ -39,7 +39,7 @@ export async function waitForPublicDns(hostname, options = {}) {
   }
 
   throw new Error(
-    `getaddrinfo ENOTFOUND ${hostname} (DNS not resolved after ${attempts} attempts; last: ${lastError})`
+    `getaddrinfo ENOTFOUND ${hostname} (DNS not resolved after ${attempts} attempts; last: ${lastError})`,
   );
 }
 
@@ -132,7 +132,7 @@ export async function fetchWithRetries(url, options = {}) {
       }
       if (process.env.CI === "true") {
         console.log(
-          `[WorkspaceMCP-CI] probe attempt ${attempt}/${attempts} failed: ${lastError.message}`
+          `[WorkspaceMCP-CI] probe attempt ${attempt}/${attempts} failed: ${lastError.message}`,
         );
       }
     }

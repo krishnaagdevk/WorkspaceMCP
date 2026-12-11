@@ -36,7 +36,7 @@ export function buildBudgetInfo(opts: {
 
 export function sliceHeadTailChars(
   text: string,
-  limitChars: number
+  limitChars: number,
 ): { text: string; truncated: boolean } {
   if (text.length <= limitChars) {
     return { text, truncated: false };
@@ -53,7 +53,7 @@ export function sliceHeadTailChars(
 export function slicePagedChars(
   text: string,
   offset: number,
-  limitChars: number
+  limitChars: number,
 ): { text: string; truncated: boolean; nextOffset?: number } {
   const safeOffset = Math.max(0, Math.floor(offset));
   if (safeOffset >= text.length) {
@@ -76,7 +76,7 @@ export interface DiffFileStat {
 export function sliceGitDiffByFiles(
   diffText: string,
   offset: number,
-  limitChars: number
+  limitChars: number,
 ): {
   stats: DiffFileStat[];
   text: string;

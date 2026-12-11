@@ -99,7 +99,7 @@ export async function globWorkspaceFiles(
     scopePath?: string;
     maxResults?: number;
     allowSensitive?: boolean;
-  }
+  },
 ): Promise<{ files: string[]; truncated: boolean }> {
   const maxResults = Math.min(Math.max(options?.maxResults ?? 200, 1), 1000);
   const allowSensitive = options?.allowSensitive ?? false;
@@ -172,12 +172,12 @@ export async function globWorkspaceFiles(
                 }
                 matches.push({ path: rel, mtimeMs: st.mtimeMs });
               },
-              () => {}
-            )
+              () => {},
+            ),
           );
         }
         await Promise.all(fileChecks);
-      })
+      }),
     );
   }
 

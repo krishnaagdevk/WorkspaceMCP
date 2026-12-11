@@ -1,9 +1,7 @@
 import { resolveProjectRef } from "./projectIdentity.js";
 import type { RegisteredWindowEntry } from "./registry.js";
 
-export type RoutePathInfo =
-  | { mode: "single" }
-  | { mode: "locked"; slug: string };
+export type RoutePathInfo = { mode: "single" } | { mode: "locked"; slug: string };
 
 export type ProjectRouteErrorCode =
   | "PROJECT_REQUIRED"
@@ -55,7 +53,7 @@ function resolveSingleRpcObject(
   rpc: unknown,
   registryEntries: readonly RegisteredWindowEntry[],
   exposedEntries: readonly RegisteredWindowEntry[],
-  pathInfo: RoutePathInfo
+  pathInfo: RoutePathInfo,
 ): RouteDecision {
   if (!rpc || typeof rpc !== "object" || Array.isArray(rpc)) {
     return {
@@ -68,8 +66,7 @@ function resolveSingleRpcObject(
     };
   }
   const obj = rpc as Record<string, unknown>;
-  const id =
-    typeof obj.id === "string" || typeof obj.id === "number" ? obj.id : null;
+  const id = typeof obj.id === "string" || typeof obj.id === "number" ? obj.id : null;
   const method = obj.method;
   if (obj.jsonrpc !== "2.0" || typeof method !== "string" || !method.trim()) {
     return {
@@ -200,7 +197,7 @@ function resolveSingleRpcObject(
 export function resolveRoute(
   jsonRpcBody: unknown,
   registryEntries: readonly RegisteredWindowEntry[],
-  pathInfo: RoutePathInfo
+  pathInfo: RoutePathInfo,
 ): RouteDecision {
   const exposedEntries = registryEntries.filter((e) => e.exposed);
 

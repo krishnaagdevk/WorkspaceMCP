@@ -49,7 +49,7 @@ export function buildReadRequiredError(
   displayPath: string,
   status: "never_read" | "stale",
   _currentContent: string,
-  currentSha256: string
+  currentSha256: string,
 ): WorkspaceMCPError {
   const reason =
     status === "never_read"
@@ -57,6 +57,6 @@ export function buildReadRequiredError(
       : `File '${displayPath}' changed on disk since you last read it.`;
   return new WorkspaceMCPError(
     "READ_REQUIRED",
-    `${reason} Call read_file first (sha256: ${currentSha256}).`
+    `${reason} Call read_file first (sha256: ${currentSha256}).`,
   );
 }

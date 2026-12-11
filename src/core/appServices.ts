@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { AuthenticationManager } from "../auth/authenticationManager.js";
 import { AuditEngine } from "../audit/auditEngine.js";
 import { ActivityBus } from "../audit/activityBus.js";
+import { UsageMeter } from "../audit/usageMeter.js";
 import { ContextEngine } from "../context/contextEngine.js";
 import { loadWorkspaceMCPLimits } from "../config/limits.js";
 import { loadExecutionLimits, type ExecutionLimits } from "../config/executionLimits.js";
@@ -23,6 +24,7 @@ export class AppServices {
   readonly auth: AuthenticationManager;
   readonly audit: AuditEngine;
   readonly activity = new ActivityBus(50);
+  readonly usage = new UsageMeter();
   readonly context: ContextEngine;
   workspace!: WorkspaceManager;
   security!: SecurityEngine;
@@ -40,14 +42,14 @@ export class AppServices {
   private constructor(
     readonly vscodeContext: vscode.ExtensionContext,
     auditEnabled: boolean,
-    contextEnabled: boolean
+    contextEnabled: boolean,
   ) {
     this.auth = new AuthenticationManager(vscodeContext.secrets);
     this.audit = new AuditEngine(vscodeContext.globalStorageUri, auditEnabled);
     this.context = new ContextEngine(
       vscodeContext.globalStorageUri,
       contextEnabled,
-      () => this.workspace?.roots.map((r) => r.path) ?? []
+      () => this.workspace?.roots.map((r) => r.path) ?? [],
     );
     this.toolPermissions = new ToolPermissionStore(vscodeContext);
     this.scriptApprovals = new ScriptApprovalStore(vscodeContext.workspaceState);
@@ -59,7 +61,7 @@ export class AppServices {
     return new AppServices(
       vscodeContext,
       config.get<boolean>("auditLogEnabled", true),
-      config.get<boolean>("contextEnabled", true)
+      config.get<boolean>("contextEnabled", true),
     );
   }
 
@@ -76,8 +78,8 @@ export class AppServices {
       30,
       path.join(
         this.vscodeContext.globalStorageUri.fsPath,
-        `edit-history-${this.context.projectId()}.json`
-      )
+        `edit-history-${this.context.projectId()}.json`,
+      ),
     );
     const config = vscode.workspace.getConfiguration("workspacemcp");
     this.fileHistory = new FileHistoryStore({

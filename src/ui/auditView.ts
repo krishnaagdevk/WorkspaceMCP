@@ -89,7 +89,8 @@ export function filterAuditRecords(records: AuditRecord[], filter: AuditFilter):
     if (filter.result && r.result !== filter.result) return false;
     if (filter.risk && (r.risk ?? "normal") !== filter.risk) return false;
     if (q) {
-      const hay = `${r.operation} ${r.path ?? ""} ${r.command ?? ""} ${r.client ?? ""} ${r.detail ?? ""}`.toLowerCase();
+      const hay =
+        `${r.operation} ${r.path ?? ""} ${r.command ?? ""} ${r.client ?? ""} ${r.detail ?? ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -100,7 +101,7 @@ export function renderAuditViewHtml(
   allRecords: AuditRecord[],
   nonce: string,
   filter: AuditFilter = {},
-  page = 0
+  page = 0,
 ): string {
   const newestFirst = [...allRecords].reverse();
   const filtered = filterAuditRecords(newestFirst, filter);
@@ -111,7 +112,9 @@ export function renderAuditViewHtml(
 
   const uniqueClients = [...new Set(allRecords.map((r) => r.client).filter(Boolean) as string[])];
   const uniqueTools = [...new Set(allRecords.map((r) => r.operation))];
-  const uniqueSessions = [...new Set(allRecords.map((r) => r.sessionId).filter(Boolean) as string[])];
+  const uniqueSessions = [
+    ...new Set(allRecords.map((r) => r.sessionId).filter(Boolean) as string[]),
+  ];
 
   const rowsHtml =
     pageRecords.length > 0
@@ -228,7 +231,7 @@ export async function openAuditLogPanel(audit: AuditEngine): Promise<void> {
     "workspacemcp.auditLog",
     "WorkspaceMCP Audit Log",
     vscode.ViewColumn.One,
-    { enableScripts: true }
+    { enableScripts: true },
   );
   const nonce = randomBytes(16).toString("hex");
   let records = await audit.readRecent(5000);
@@ -240,22 +243,24 @@ export async function openAuditLogPanel(audit: AuditEngine): Promise<void> {
   };
   update();
 
-  panel.webview.onDidReceiveMessage(async (msg: { type: string; filter?: AuditFilter; page?: number }) => {
-    if (msg.type === "filter") {
-      records = await audit.readRecent(5000);
-      activeFilter = msg.filter ?? {};
-      page = msg.page ?? 0;
-      update();
-    } else if (msg.type === "export") {
-      const filtered = filterAuditRecords([...records].reverse(), msg.filter ?? {});
-      const uri = await vscode.window.showSaveDialog({
-        filters: { JSON: ["json"] },
-        defaultUri: vscode.Uri.file("workspacemcp-audit.json"),
-      });
-      if (uri) {
-        await fs.writeFile(uri.fsPath, JSON.stringify(filtered, null, 2), "utf8");
-        vscode.window.showInformationMessage(`Exported ${filtered.length} audit records.`);
+  panel.webview.onDidReceiveMessage(
+    async (msg: { type: string; filter?: AuditFilter; page?: number }) => {
+      if (msg.type === "filter") {
+        records = await audit.readRecent(5000);
+        activeFilter = msg.filter ?? {};
+        page = msg.page ?? 0;
+        update();
+      } else if (msg.type === "export") {
+        const filtered = filterAuditRecords([...records].reverse(), msg.filter ?? {});
+        const uri = await vscode.window.showSaveDialog({
+          filters: { JSON: ["json"] },
+          defaultUri: vscode.Uri.file("workspacemcp-audit.json"),
+        });
+        if (uri) {
+          await fs.writeFile(uri.fsPath, JSON.stringify(filtered, null, 2), "utf8");
+          vscode.window.showInformationMessage(`Exported ${filtered.length} audit records.`);
+        }
       }
-    }
-  });
+    },
+  );
 }

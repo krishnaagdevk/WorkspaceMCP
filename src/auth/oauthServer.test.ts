@@ -30,9 +30,7 @@ const noopLog: Logger = {
   dispose() {},
 } as unknown as Logger;
 
-async function withOAuthServer(
-  run: (baseUrl: string) => Promise<void>
-): Promise<void> {
+async function withOAuthServer(run: (baseUrl: string) => Promise<void>): Promise<void> {
   const oauth = new McpOAuthHandler({
     auth: createFakeAuth(),
     requireAuth: true,
@@ -57,7 +55,7 @@ async function withOAuthServer(
     await run(baseUrl);
   } finally {
     await new Promise<void>((resolve, reject) =>
-      server.close((err) => (err ? reject(err) : resolve()))
+      server.close((err) => (err ? reject(err) : resolve())),
     );
   }
 }
@@ -113,7 +111,7 @@ describe("McpOAuthHandler", () => {
       const challenge = createHash("sha256").update(verifier).digest("base64url");
 
       const authGet = await fetch(
-        `${baseUrl}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(reg.client_id)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=xyz&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256`
+        `${baseUrl}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(reg.client_id)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=xyz&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256`,
       );
       assert.equal(authGet.status, 200);
       const html = await authGet.text();
@@ -188,11 +186,25 @@ describe("McpOAuthHandler", () => {
         }),
       });
       assert.equal(refreshRes.status, 200);
-      const refreshed = (await refreshRes.json()) as { access_token: string; refresh_token: string };
+      const refreshed = (await refreshRes.json()) as {
+        access_token: string;
+        refresh_token: string;
+      };
       assert.notEqual(refreshed.access_token, "local_test_token_123");
       assert.notEqual(refreshed.access_token, tokens.access_token);
       assert(refreshed.access_token.startsWith("local_oauth_"));
       assert.notEqual(refreshed.refresh_token, tokens.refresh_token);
+
+      const wrongClient = await fetch(`${baseUrl}/oauth/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          refresh_token: refreshed.refresh_token,
+          client_id: "lb_client_someone_else",
+        }),
+      });
+      assert.equal(wrongClient.status, 400);
     });
   });
 
@@ -211,13 +223,13 @@ describe("McpOAuthHandler", () => {
 
       // Unregistered redirect_uri -> 400
       const badRedirect = await fetch(
-        `${baseUrl}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(reg.client_id)}&redirect_uri=${encodeURIComponent("https://evil.example/cb")}&code_challenge=abc&code_challenge_method=S256`
+        `${baseUrl}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(reg.client_id)}&redirect_uri=${encodeURIComponent("https://evil.example/cb")}&code_challenge=abc&code_challenge_method=S256`,
       );
       assert.equal(badRedirect.status, 400);
 
       // Missing PKCE -> 400
       const missingPkce = await fetch(
-        `${baseUrl}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(reg.client_id)}&redirect_uri=${encodeURIComponent(redirectUri)}`
+        `${baseUrl}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(reg.client_id)}&redirect_uri=${encodeURIComponent(redirectUri)}`,
       );
       assert.equal(missingPkce.status, 400);
 

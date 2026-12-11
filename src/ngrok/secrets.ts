@@ -13,7 +13,7 @@ export async function clearLegacyNgrokAuthtokenSetting(): Promise<void> {
 
 export async function resolveNgrokAuthtokenSecure(
   context: vscode.ExtensionContext,
-  settingValue: string
+  settingValue: string,
 ): Promise<string | undefined> {
   const fromSecret = (await context.secrets.get(NGROK_SECRET_KEY))?.trim();
   if (fromSecret) {
@@ -29,7 +29,7 @@ export async function resolveNgrokAuthtokenSecure(
 
 export async function storeNgrokAuthtoken(
   context: vscode.ExtensionContext,
-  token: string
+  token: string,
 ): Promise<void> {
   const trimmed = token.trim();
   if (!trimmed) {
@@ -48,7 +48,7 @@ export async function clearNgrokAuthtoken(context: vscode.ExtensionContext): Pro
 
 export async function hasNgrokAuthtokenSecure(
   context: vscode.ExtensionContext,
-  settingValue?: string
+  settingValue?: string,
 ): Promise<boolean> {
   const token = await resolveNgrokAuthtokenSecure(context, settingValue ?? "");
   return Boolean(token?.trim());
@@ -56,7 +56,7 @@ export async function hasNgrokAuthtokenSecure(
 
 export function ngrokAuthtokenSource(
   context: vscode.ExtensionContext,
-  config: vscode.WorkspaceConfiguration
+  config: vscode.WorkspaceConfiguration,
 ): string {
   void context;
   if (config.get<string>("ngrok.authtoken", "").trim()) {

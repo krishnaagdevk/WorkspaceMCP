@@ -35,7 +35,7 @@ export class ProviderError extends Error {
     message: string,
     public readonly retryable: boolean,
     public readonly retryAfterMs?: number,
-    public readonly statusCode?: number
+    public readonly statusCode?: number,
   ) {
     super(message);
     this.name = "ProviderError";
@@ -47,6 +47,6 @@ export interface LlmProvider {
   streamChat(
     messages: LlmMessage[],
     tools: LlmToolSpec[],
-    options: { signal: AbortSignal; maxTokens?: number }
+    options: { signal: AbortSignal; maxTokens?: number },
   ): AsyncIterable<LlmStreamChunk>;
 }

@@ -6,12 +6,7 @@ import { redactSecrets } from "../execution/outputRedaction.js";
 
 export type AuditResult = "ALLOWED" | "DENIED" | "APPROVED" | "ERROR";
 export type AuditDecisionSource =
-  | "auto"
-  | "session-grant"
-  | "user-allow"
-  | "user-deny"
-  | "timeout"
-  | "policy";
+  "auto" | "session-grant" | "user-allow" | "user-deny" | "timeout" | "policy";
 
 export interface AuditRecord {
   timestamp: string;
@@ -57,8 +52,7 @@ export function resolveSessionId(options: {
   now?: number;
 }): string {
   const explicit =
-    sanitizeSessionHeader(options.headerSession) ??
-    sanitizeSessionHeader(options.argSession);
+    sanitizeSessionHeader(options.headerSession) ?? sanitizeSessionHeader(options.argSession);
   if (explicit) {
     return explicit;
   }
@@ -83,7 +77,7 @@ export class AuditEngine {
 
   constructor(
     private readonly globalStorageUri: vscode.Uri,
-    enabled: boolean
+    enabled: boolean,
   ) {
     this.logPath = path.join(globalStorageUri.fsPath, "audit.jsonl");
     this.archivePath = path.join(globalStorageUri.fsPath, "audit.1.jsonl");
@@ -104,7 +98,9 @@ export class AuditEngine {
       ...(entry.path ? { path: redactSecrets(entry.path).slice(0, 300) } : {}),
       ...(entry.detail ? { detail: redactSecrets(entry.detail).slice(0, 500) } : {}),
       ...(entry.command ? { command: redactSecrets(entry.command).slice(0, 500) } : {}),
-      ...(entry.files ? { files: entry.files.slice(0, 20).map((f) => redactSecrets(f).slice(0, 200)) } : {}),
+      ...(entry.files
+        ? { files: entry.files.slice(0, 20).map((f) => redactSecrets(f).slice(0, 200)) }
+        : {}),
     };
     if (!this.dirEnsured) {
       await fs.mkdir(path.dirname(this.logPath), { recursive: true });

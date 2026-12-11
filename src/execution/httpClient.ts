@@ -3,10 +3,7 @@ import * as https from "node:https";
 import type { ExecutionLimits } from "../config/executionLimitsDefaults.js";
 import { redactSecrets, truncateUtf8 } from "./outputRedaction.js";
 
-const BLOCKED_HOSTS = new Set([
-  "metadata.google.internal",
-  "169.254.169.254",
-]);
+const BLOCKED_HOSTS = new Set(["metadata.google.internal", "169.254.169.254"]);
 
 export interface HttpRequestInput {
   method: string;
@@ -82,7 +79,7 @@ export function classifyLocalPort(
     allowedEntries?: ReadonlyArray<number | string>;
     processPorts?: ReadonlyArray<number>;
     blockedPorts?: ReadonlyArray<number>;
-  } = {}
+  } = {},
 ): "blocked" | "allowed" | "prompt" {
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
     return "blocked";
@@ -118,10 +115,7 @@ export function validateLocalHttpUrl(urlString: string): URL {
   }
 
   const allowed =
-    host === "localhost" ||
-    host === "127.0.0.1" ||
-    host === "[::1]" ||
-    host.endsWith(".localhost");
+    host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
 
   if (!allowed) {
     throw new Error("Only localhost URLs are allowed.");
@@ -132,7 +126,7 @@ export function validateLocalHttpUrl(urlString: string): URL {
 
 export async function httpRequestLocal(
   input: HttpRequestInput,
-  limits: ExecutionLimits
+  limits: ExecutionLimits,
 ): Promise<HttpRequestResult> {
   const url = validateLocalHttpUrl(input.url);
   const method = input.method.toUpperCase();
@@ -153,7 +147,28 @@ export async function httpRequestLocal(
     safeHeaders[k] = v;
   }
 
-  return new Promise((resolve) => {
+  return new Promise((resolveResult) => {
+    let settled = false;
+    // Total deadline: http `timeout` is idle-socket only, so a streaming endpoint (SSE/HMR) would hang forever.
+    const deadline = setTimeout(() => {
+      req.destroy();
+      resolve({
+        status: 0,
+        headers: {},
+        body: "",
+        durationMs: Date.now() - started,
+        truncated: false,
+        error: "Request timed out.",
+      });
+    }, input.timeoutMs);
+    const resolve = (r: HttpRequestResult): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(deadline);
+      resolveResult(r);
+    };
     const lib = url.protocol === "https:" ? https : http;
     const req = lib.request(
       url,
@@ -165,13 +180,17 @@ export async function httpRequestLocal(
       (res) => {
         const chunks: Buffer[] = [];
         let size = 0;
+        let capped = false;
         res.on("data", (chunk: Buffer) => {
           size += chunk.length;
           if (size <= limits.maxHttpResponseBytes * 2) {
             chunks.push(chunk);
+          } else if (!capped) {
+            capped = true;
+            res.destroy(); // stop downloading unbounded bodies
           }
         });
-        res.on("end", () => {
+        const finishResponse = (): void => {
           const raw = Buffer.concat(chunks).toString("utf8");
           const truncatedResult = truncateUtf8(redactSecrets(raw), limits.maxHttpResponseBytes);
           const headers: Record<string, string> = {};
@@ -193,8 +212,15 @@ export async function httpRequestLocal(
             truncated: truncatedResult.truncated,
             error: null,
           });
+        };
+        res.on("close", () => {
+          if (!capped) {
+            return;
+          }
+          finishResponse();
         });
-      }
+        res.on("end", finishResponse);
+      },
     );
 
     req.on("timeout", () => {
@@ -234,7 +260,7 @@ export async function waitForLocalServer(
     intervalMs?: number;
     expectedStatus?: number[];
   },
-  limits: ExecutionLimits
+  limits: ExecutionLimits,
 ): Promise<{
   ready: boolean;
   url: string;
@@ -253,7 +279,7 @@ export async function waitForLocalServer(
     const probeTimeout = Math.max(Math.min(2_000, remaining), 100);
     const res = await httpRequestLocal(
       { method: "GET", url: options.url, timeoutMs: probeTimeout },
-      limits
+      limits,
     );
 
     if (!res.error && res.status > 0) {

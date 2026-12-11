@@ -58,7 +58,7 @@ describe("searchInWorkspace", () => {
 
     await assert.rejects(
       () => searchInWorkspace(fsApi, "(a+)+", undefined, { isRegex: true }),
-      /too complex/
+      /too complex/,
     );
   });
 });

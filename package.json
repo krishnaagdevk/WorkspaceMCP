@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "publisher": "krishnaagarwal",
   "license": "LICENSE",
-  "homepage": "https://workspacemcp.widgetkraft.com",
+  "homepage": "",
   "repository": {
     "type": "git",
     "url": "https://github.com/krishnaagarwal/workspace-mcp.git"
@@ -63,13 +63,20 @@
           "icon": "public/workspacemcp-activitybar.svg"
         },
         {
+          "id": "workspacemcp.activityFeed",
+          "name": "Live Activity",
+          "icon": "public/workspacemcp-activitybar.svg"
+        },
+        {
           "id": "workspacemcp.fileHistory",
-          "name": "AI Edit History"
+          "name": "AI Edit History",
+          "icon": "public/workspacemcp-activitybar.svg"
         },
         {
           "type": "webview",
           "id": "workspacemcp.agentChat",
-          "name": "WorkspaceMCP Agent"
+          "name": "WorkspaceMCP Agent",
+          "icon": "public/workspacemcp-activitybar.svg"
         }
       ]
     },
@@ -232,6 +239,41 @@
         "icon": "$(history)"
       },
       {
+        "command": "workspacemcp.manageTokens",
+        "title": "WorkspaceMCP: Manage Client Tokens",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "workspacemcp.setupWizard",
+        "title": "WorkspaceMCP: Connect an AI Client (Setup Wizard)",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "workspacemcp.activity.pause",
+        "title": "WorkspaceMCP: Pause Live Activity",
+        "icon": "$(debug-pause)"
+      },
+      {
+        "command": "workspacemcp.activity.resume",
+        "title": "WorkspaceMCP: Resume Live Activity",
+        "icon": "$(debug-continue)"
+      },
+      {
+        "command": "workspacemcp.activity.clear",
+        "title": "WorkspaceMCP: Clear Live Activity",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "workspacemcp.showUsage",
+        "title": "WorkspaceMCP: Show Usage Meter",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "workspacemcp.reviewChanges",
+        "title": "WorkspaceMCP: Review AI Changes",
+        "icon": "$(checklist)"
+      },
+      {
         "command": "workspacemcp.history.toggleScope",
         "title": "Toggle All Files / Active File",
         "icon": "$(list-tree)"
@@ -322,9 +364,29 @@
           "group": "navigation"
         },
         {
+          "command": "workspacemcp.activity.pause",
+          "when": "view == workspacemcp.activityFeed && !workspacemcp.activityPaused",
+          "group": "navigation@1"
+        },
+        {
+          "command": "workspacemcp.activity.resume",
+          "when": "view == workspacemcp.activityFeed && workspacemcp.activityPaused",
+          "group": "navigation@1"
+        },
+        {
+          "command": "workspacemcp.activity.clear",
+          "when": "view == workspacemcp.activityFeed",
+          "group": "navigation@2"
+        },
+        {
+          "command": "workspacemcp.reviewChanges",
+          "when": "view == workspacemcp.fileHistory",
+          "group": "navigation@1"
+        },
+        {
           "command": "workspacemcp.history.toggleScope",
           "when": "view == workspacemcp.fileHistory",
-          "group": "navigation"
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -368,6 +430,18 @@
     "configuration": {
       "title": "WorkspaceMCP",
       "properties": {
+        "workspacemcp.usage.contextTokenBudget": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Approximate tool-output tokens per chat session before WorkspaceMCP warns you to hand off to a fresh chat (0 = no warning). Free chat tiers have short context; 60000 is a reasonable start."
+        },
+        "workspacemcp.usage.dailyCallBudget": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Warn when one client makes more than this many tool calls in a day (0 = no warning)."
+        },
         "workspacemcp.autoStart": {
           "type": "boolean",
           "default": false,
@@ -723,6 +797,7 @@
     "test": "tsx --import ./src/testing/registerVscodeStub.mjs --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
+    "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\""
   },
   "devDependencies": {

@@ -37,7 +37,7 @@ async function startMockWindowServer(label: string): Promise<{
         url: req.url,
         hubSecretSeen: Boolean(req.headers["x-workspacemcp-hub-secret"]),
         body: Buffer.concat(chunks).toString("utf8"),
-      })
+      }),
     );
   });
 
@@ -75,7 +75,7 @@ describe("WorkspaceMCP Hub Server", () => {
         name: string,
         port: number,
         token: string,
-        exposed = true
+        exposed = true,
       ) => {
         const res = await fetch(`http://127.0.0.1:${hub.port}/_hub/register`, {
           method: "POST",
@@ -115,7 +115,7 @@ describe("WorkspaceMCP Hub Server", () => {
       assert.equal(unauthText.includes("app-1111"), false);
       assert.match(
         unauth.headers.get("www-authenticate") ?? "",
-        /\.well-known\/oauth-protected-resource/
+        /\.well-known\/oauth-protected-resource/,
       );
 
       // Invalid JSON -> -32700 parse error
@@ -209,37 +209,39 @@ describe("WorkspaceMCP Hub Server", () => {
 
       // OAuth discovery & 302 redirect preservation (including Expect: 100-continue hop-by-hop header)
       const oauthRes = await fetch(
-        `http://127.0.0.1:${hub.port}/.well-known/oauth-protected-resource/p/app-1111/mcp`
+        `http://127.0.0.1:${hub.port}/.well-known/oauth-protected-resource/p/app-1111/mcp`,
       );
       assert.equal(oauthRes.status, 200);
-      const authRedirectRes = await new Promise<{ status: number; location?: string }>((resolve, reject) => {
-        const req = http.request(
-          `http://127.0.0.1:${hub.port}/oauth/authorize`,
-          {
-            method: "POST",
-            headers: {
-              Expect: "100-continue",
-              Connection: "keep-alive",
-              "Content-Length": "10",
+      const authRedirectRes = await new Promise<{ status: number; location?: string }>(
+        (resolve, reject) => {
+          const req = http.request(
+            `http://127.0.0.1:${hub.port}/oauth/authorize`,
+            {
+              method: "POST",
+              headers: {
+                Expect: "100-continue",
+                Connection: "keep-alive",
+                "Content-Length": "10",
+              },
             },
-          },
-          (res) => {
-            res.resume();
-            resolve({
-              status: res.statusCode ?? 0,
-              location: Array.isArray(res.headers.location)
-                ? res.headers.location[0]
-                : res.headers.location,
-            });
-          }
-        );
-        req.on("error", reject);
-        req.end("token=test");
-      });
+            (res) => {
+              res.resume();
+              resolve({
+                status: res.statusCode ?? 0,
+                location: Array.isArray(res.headers.location)
+                  ? res.headers.location[0]
+                  : res.headers.location,
+              });
+            },
+          );
+          req.on("error", reject);
+          req.end("token=test");
+        },
+      );
       assert.equal(authRedirectRes.status, 302);
       assert.equal(
         authRedirectRes.location,
-        "https://chatgpt.com/connector_platform_oauth_redirect?code=test_code&state=s1"
+        "https://chatgpt.com/connector_platform_oauth_redirect?code=test_code&state=s1",
       );
 
       // Window closed mid-request -> 503 PROJECT_UNAVAILABLE and pruned from registry
@@ -282,9 +284,9 @@ describe("WorkspaceMCP Hub Server", () => {
             staticDomain: "unit-test.ngrok-free.app",
             allowEphemeralFallback: false,
           },
-          noopLog
+          noopLog,
         ),
-      /allowEphemeralFallback|authentication failed/i
+      /allowEphemeralFallback|authentication failed/i,
     );
   });
 });

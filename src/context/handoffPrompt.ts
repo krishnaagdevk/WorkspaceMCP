@@ -11,10 +11,7 @@ export interface HandoffPromptExtras {
  * switching between AI clients (e.g. Claude -> Grok/Gemini/ChatGPT) can
  * immediately continue work in a new chat with full project continuity.
  */
-export function buildHandoffPrompt(
-  ctx: ProjectContext,
-  extras?: HandoffPromptExtras
-): string {
+export function buildHandoffPrompt(ctx: ProjectContext, extras?: HandoffPromptExtras): string {
   const workspaceName =
     ctx.workspaceRoots.length > 0 ? path.basename(ctx.workspaceRoots[0]) : "workspace";
 

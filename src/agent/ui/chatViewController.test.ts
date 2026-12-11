@@ -16,8 +16,17 @@ describe("ChatViewStateController", () => {
     assert.equal(ctrl.state.rateLimitMessage, undefined);
     assert.equal(ctrl.state.turns[1].text, "Checking");
 
-    ctrl.applyEvent({ type: "tool_start", call: { id: "c1", name: "read_file", arguments: { path: "a.ts" } } });
-    ctrl.applyEvent({ type: "tool_end", call: { id: "c1", name: "read_file", arguments: { path: "a.ts" } }, result: "ok", isError: false, durationMs: 12 });
+    ctrl.applyEvent({
+      type: "tool_start",
+      call: { id: "c1", name: "read_file", arguments: { path: "a.ts" } },
+    });
+    ctrl.applyEvent({
+      type: "tool_end",
+      call: { id: "c1", name: "read_file", arguments: { path: "a.ts" } },
+      result: "ok",
+      isError: false,
+      durationMs: 12,
+    });
     assert.equal(ctrl.state.turns[1].toolCalls[0].durationMs, 12);
 
     ctrl.cancelRun();

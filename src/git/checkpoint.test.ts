@@ -20,7 +20,7 @@ test("LB-P2-T04: non-git folder throws NOT_A_GIT_REPO", async () => {
   try {
     await assert.rejects(
       () => createCheckpoint(dir, "test"),
-      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "NOT_A_GIT_REPO"
+      (err: unknown) => err instanceof WorkspaceMCPError && err.code === "NOT_A_GIT_REPO",
     );
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
@@ -61,8 +61,14 @@ test("LB-P2-T04: checkpoint captures untracked files, preserves staged changes, 
 
     await restoreCheckpoint(dir, ckpt.id);
 
-    assert.equal((await fs.readFile(path.join(dir, "a.txt"), "utf8")).replace(/\r\n/g, "\n"), "staged\n");
-    assert.equal((await fs.readFile(path.join(dir, "b.txt"), "utf8")).replace(/\r\n/g, "\n"), "untracked\n");
+    assert.equal(
+      (await fs.readFile(path.join(dir, "a.txt"), "utf8")).replace(/\r\n/g, "\n"),
+      "staged\n",
+    );
+    assert.equal(
+      (await fs.readFile(path.join(dir, "b.txt"), "utf8")).replace(/\r\n/g, "\n"),
+      "untracked\n",
+    );
     // New file created after checkpoint was removed
     await assert.rejects(() => fs.access(path.join(dir, "c.txt")));
     // Sensitive file was never deleted or overwritten

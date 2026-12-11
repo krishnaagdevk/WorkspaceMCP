@@ -69,14 +69,11 @@ describe("clientConfigs", () => {
         "",
         "[mcp_servers.workspacemcp.http_headers]",
         `Authorization = "Bearer ${token}"`,
-      ].join("\n")
+      ].join("\n"),
     );
 
     const withoutToken = buildCodexMcpConfig({ endpointUrl: url });
-    assert.equal(
-      withoutToken,
-      ["[mcp_servers.workspacemcp]", `url = "${url}"`].join("\n")
-    );
+    assert.equal(withoutToken, ["[mcp_servers.workspacemcp]", `url = "${url}"`].join("\n"));
   });
 
   it("builds Kimi CLI ~/.kimi/mcp.json config with httpUrl and Bearer header", () => {

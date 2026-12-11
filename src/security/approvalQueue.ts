@@ -164,13 +164,13 @@ export class ApprovalQueue {
   recordDenial(
     dedupeKey: string,
     client: string,
-    onClientPaused?: (client: string, resume: () => void) => void
+    onClientPaused?: (client: string, resume: () => void) => void,
   ): void {
     const now = this.nowFn();
     this.recentDenials.set(dedupeKey, now);
 
     const times = (this.clientDenialTimes.get(client) ?? []).filter(
-      (t) => now - t < PAUSE_WINDOW_MS
+      (t) => now - t < PAUSE_WINDOW_MS,
     );
     times.push(now);
     this.clientDenialTimes.set(client, times);
@@ -206,7 +206,7 @@ export class ApprovalQueue {
     dedupeKey: string,
     timeoutMs: number,
     run: (remainingMs: number, id: string) => Promise<T>,
-    meta: ApprovalEnqueueMeta
+    meta: ApprovalEnqueueMeta,
   ): Promise<T> {
     const now = this.nowFn();
     const isMutating = meta.isMutating ?? true;
@@ -217,8 +217,8 @@ export class ApprovalQueue {
       return Promise.reject(
         new WorkspaceMCPError(
           "USER_PERMISSION_DENIED",
-          `${meta.client} is paused for 2 minutes after repeated denials.`
-        )
+          `${meta.client} is paused for 2 minutes after repeated denials.`,
+        ),
       );
     }
     if (pausedUntil && pausedUntil <= now) {
@@ -232,8 +232,8 @@ export class ApprovalQueue {
       return Promise.reject(
         new WorkspaceMCPError(
           "RECENTLY_DENIED",
-          `An identical ${meta.operation} request was recently denied. Wait before retrying.`
-        )
+          `An identical ${meta.operation} request was recently denied. Wait before retrying.`,
+        ),
       );
     }
 
@@ -247,8 +247,8 @@ export class ApprovalQueue {
       return Promise.reject(
         new WorkspaceMCPError(
           "APPROVAL_QUEUE_FULL",
-          `Approval queue is full (${maxPending} pending requests).`
-        )
+          `Approval queue is full (${maxPending} pending requests).`,
+        ),
       );
     }
 
@@ -294,8 +294,8 @@ export class ApprovalQueue {
           item.reject(
             new WorkspaceMCPError(
               "USER_PERMISSION_DENIED",
-              "Approval timed out while waiting in the queue."
-            )
+              "Approval timed out while waiting in the queue.",
+            ),
           );
           continue;
         }

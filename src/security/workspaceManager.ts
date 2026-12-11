@@ -1,4 +1,3 @@
-import * as path from "node:path";
 import type * as vscode from "vscode";
 import { WorkspaceFilesystem, WorkspacePathError } from "../workspace/filesystem.js";
 import { normalizeRelativePath } from "./sensitivePathDetector.js";
@@ -82,7 +81,9 @@ export class WorkspaceManager {
     return picked;
   }
 
-  async resolveAbsolute(relativePath: string): Promise<ResolvedWorkspacePath & { absolutePath: string }> {
+  async resolveAbsolute(
+    relativePath: string,
+  ): Promise<ResolvedWorkspacePath & { absolutePath: string }> {
     const picked = this.pickRootForRelative(relativePath);
     const absolutePath = await picked.fs.resolveRelativePath(picked.relativePath);
     return { ...picked, absolutePath };

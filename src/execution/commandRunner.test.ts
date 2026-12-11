@@ -22,10 +22,7 @@ describe("runShellCommand", () => {
   });
 
   it("times out fast commands", async () => {
-    const cmd =
-      process.platform === "win32"
-        ? 'node -e "setTimeout(()=>{}, 999999)"'
-        : "sleep 5";
+    const cmd = process.platform === "win32" ? 'node -e "setTimeout(()=>{}, 999999)"' : "sleep 5";
     const result = await runShellCommand({
       command: cmd,
       cwd: os.tmpdir(),
@@ -62,7 +59,10 @@ describe("runShellCommand", () => {
   });
 
   it("parses structured test summaries", () => {
-    const nodeSummary = parseTestSummary("ℹ pass 12\nℹ fail 1\nℹ skipped 2\n✖ broken test (3.1ms)", "");
+    const nodeSummary = parseTestSummary(
+      "ℹ pass 12\nℹ fail 1\nℹ skipped 2\n✖ broken test (3.1ms)",
+      "",
+    );
     assert.equal(nodeSummary?.passed, 12);
     assert.equal(nodeSummary?.failed, 1);
     assert.equal(nodeSummary?.skipped, 2);

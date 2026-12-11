@@ -30,7 +30,10 @@ const RUST_PATTERNS: Array<[RegExp, string]> = [
 ];
 
 const JAVA_PATTERNS: Array<[RegExp, string]> = [
-  [/^(?:public|private|protected)?\s*(?:static\s+|final\s+|abstract\s+)*(?:class|interface|enum)\s+([A-Za-z_]\w*)/, "Class"],
+  [
+    /^(?:public|private|protected)?\s*(?:static\s+|final\s+|abstract\s+)*(?:class|interface|enum)\s+([A-Za-z_]\w*)/,
+    "Class",
+  ],
 ];
 
 function patternsForExt(ext: string): Array<[RegExp, string]> {
@@ -70,7 +73,12 @@ export function extractFallbackSymbols(filePath: string, content: string): Fallb
   const symbols: FallbackSymbol[] = [];
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trimStart();
-    if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("#") || trimmed.startsWith("*")) {
+    if (
+      !trimmed ||
+      trimmed.startsWith("//") ||
+      trimmed.startsWith("#") ||
+      trimmed.startsWith("*")
+    ) {
       continue;
     }
     for (const [re, kind] of patterns) {

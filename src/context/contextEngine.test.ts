@@ -21,11 +21,11 @@ describe("ContextEngine & buildHandoffPrompt", () => {
           taskStatus: "in_progress",
           todos: ["Add refresh tests"],
         },
-        "Claude"
+        "Claude",
       );
       await engine1.addDecision(
         { title: "Use PKCE S256", reason: "Required for public clients" },
-        "Claude"
+        "Claude",
       );
       engine1.recordFileTouch("src/auth/oauth.ts", "edit_file", "Claude");
       engine1.recordFileTouch("src/auth/token.ts", "write_file", "Claude");
@@ -40,7 +40,7 @@ describe("ContextEngine & buildHandoffPrompt", () => {
       assert.equal(loaded.decisions[0].title, "Use PKCE S256");
       assert.deepEqual(
         loaded.recentFiles?.map((f) => f.path),
-        ["src/auth/oauth.ts", "src/auth/token.ts"]
+        ["src/auth/oauth.ts", "src/auth/token.ts"],
       );
 
       const prompt = buildHandoffPrompt(loaded, {
@@ -64,7 +64,7 @@ describe("ContextEngine & buildHandoffPrompt", () => {
           projectSummary: "Token sk-1234567890abcdefghijklmno should redact",
           todosAdd: ["Task A", "Task B"],
         },
-        "Gemini"
+        "Gemini",
       );
       const afterDone = await engine2.updateContext({ todosDone: ["task a"] }, "Gemini");
       assert.deepEqual(afterDone.todos, ["Task B"]);
@@ -92,9 +92,14 @@ describe("ContextEngine & buildHandoffPrompt", () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "lb-ctx-v2-"));
     try {
       let corruptNotified = false;
-      const engine = new ContextEngine(dir, true, () => [dir], () => {
-        corruptNotified = true;
-      });
+      const engine = new ContextEngine(
+        dir,
+        true,
+        () => [dir],
+        () => {
+          corruptNotified = true;
+        },
+      );
       const id = engine.projectId();
       const storeDir = path.join(dir, "context");
       await fs.mkdir(storeDir, { recursive: true });
@@ -113,7 +118,7 @@ describe("ContextEngine & buildHandoffPrompt", () => {
           todos: ["t1"],
           lastUpdated: "2026-01-01T00:00:00Z",
           history: [],
-        })
+        }),
       );
 
       const loaded = await engine.getContext();
@@ -123,14 +128,20 @@ describe("ContextEngine & buildHandoffPrompt", () => {
       assert.deepEqual(loaded.decisions[0]?.tags, []);
 
       // Update with expectedRevision: 1 succeeds and bumps to 2, creating .v1-backup
-      const updated = await engine.updateContext({ expectedRevision: 1, activeTask: "T1" }, "Claude");
+      const updated = await engine.updateContext(
+        { expectedRevision: 1, activeTask: "T1" },
+        "Claude",
+      );
       assert.equal(updated.revision, 2);
       await fs.access(`${file}.v1-backup`);
 
       // Stale expectedRevision: 1 throws CONTEXT_CONFLICT
       await assert.rejects(
         () => engine.updateContext({ expectedRevision: 1, activeTask: "T2" }, "Gemini"),
-        (err: unknown) => err instanceof Error && "code" in err && (err as { code: string }).code === "CONTEXT_CONFLICT"
+        (err: unknown) =>
+          err instanceof Error &&
+          "code" in err &&
+          (err as { code: string }).code === "CONTEXT_CONFLICT",
       );
 
       // Decision tags & supersedes

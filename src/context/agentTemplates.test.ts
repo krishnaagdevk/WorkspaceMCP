@@ -16,7 +16,7 @@ test("LB-P2-T07: each client template is < 1500 chars, has no tokens/URLs, and n
   for (const tpl of templates) {
     assert.ok(
       tpl.instructions.length <= 1500,
-      `Template ${tpl.id} too long: ${tpl.instructions.length}`
+      `Template ${tpl.id} too long: ${tpl.instructions.length}`,
     );
     assert.ok(!/https?:\/\//i.test(tpl.instructions), `Template ${tpl.id} must not contain URLs`);
     assert.ok(!/local_/i.test(tpl.instructions), `Template ${tpl.id} must not contain tokens`);
@@ -28,7 +28,7 @@ test("LB-P2-T07: each client template is < 1500 chars, has no tokens/URLs, and n
       if (ALL_TOOL_NAMES.has(candidate)) {
         assert.ok(
           isToolInProfile(candidate, profile),
-          `Template ${tpl.id} (profile=${profile}) names tool '${candidate}' not in its default profile`
+          `Template ${tpl.id} (profile=${profile}) names tool '${candidate}' not in its default profile`,
         );
       }
     }

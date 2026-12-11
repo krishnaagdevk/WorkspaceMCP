@@ -41,7 +41,7 @@ export class ContextEngine {
     globalStorage: string | { fsPath: string },
     enabled: boolean,
     private readonly workspaceRoots: () => string[],
-    private readonly onCorrupt?: (backupPath: string) => void
+    private readonly onCorrupt?: (backupPath: string) => void,
   ) {
     const basePath = typeof globalStorage === "string" ? globalStorage : globalStorage.fsPath;
     this.storeDir = path.join(basePath, "context");
@@ -92,9 +92,13 @@ export class ContextEngine {
         reason: d.reason,
         date: d.date,
         updatedBy: d.updatedBy,
-        tags: Array.isArray((d as Partial<ProjectDecision>).tags) ? (d as ProjectDecision).tags : [],
+        tags: Array.isArray((d as Partial<ProjectDecision>).tags)
+          ? (d as ProjectDecision).tags
+          : [],
         status: (d as Partial<ProjectDecision>).status ?? "accepted",
-        ...((d as Partial<ProjectDecision>).supersedes ? { supersedes: (d as ProjectDecision).supersedes } : {}),
+        ...((d as Partial<ProjectDecision>).supersedes
+          ? { supersedes: (d as ProjectDecision).supersedes }
+          : {}),
       }));
       return {
         projectId: parsed.projectId ?? this.projectId(),
@@ -143,7 +147,10 @@ export class ContextEngine {
     }
   }
 
-  private async writeContextFileAtomic(next: ProjectContext, needsV1Backup?: boolean): Promise<void> {
+  private async writeContextFileAtomic(
+    next: ProjectContext,
+    needsV1Backup?: boolean,
+  ): Promise<void> {
     await fs.mkdir(this.storeDir, { recursive: true });
     if (needsV1Backup) {
       await this.maybeBackupV1();
@@ -165,7 +172,7 @@ export class ContextEngine {
     const run = this.writeChain.then(fn);
     this.writeChain = run.then(
       () => undefined,
-      () => undefined
+      () => undefined,
     );
     return run;
   }
@@ -177,7 +184,7 @@ export class ContextEngine {
       todosDone?: string[];
       expectedRevision?: number;
     },
-    agentLabel?: string
+    agentLabel?: string,
   ): Promise<ProjectContext> {
     if (!this.enabled) {
       throw new Error("Project context is disabled in settings.");
@@ -185,12 +192,10 @@ export class ContextEngine {
     return this.enqueueWrite(async () => {
       const current = await this.readContextFile();
       if (patch.expectedRevision !== undefined && patch.expectedRevision !== current.revision) {
-        const recentFields = [
-          ...new Set(current.history.slice(-10).map((h) => h.field)),
-        ];
+        const recentFields = [...new Set(current.history.slice(-10).map((h) => h.field))];
         throw new WorkspaceMCPError(
           "CONTEXT_CONFLICT",
-          `Expected revision ${patch.expectedRevision}, but current revision is ${current.revision}. Changed fields: ${recentFields.join(", ") || "unknown"}.`
+          `Expected revision ${patch.expectedRevision}, but current revision is ${current.revision}. Changed fields: ${recentFields.join(", ") || "unknown"}.`,
         );
       }
       const updatedBy = patch.updatedBy ?? agentLabel ?? current.updatedBy;
@@ -268,7 +273,7 @@ export class ContextEngine {
       status?: DecisionStatus;
       supersedes?: string;
     },
-    agentLabel?: string
+    agentLabel?: string,
   ): Promise<ProjectContext> {
     if (!this.enabled) {
       throw new Error("Project context is disabled in settings.");
@@ -281,14 +286,17 @@ export class ContextEngine {
         reason: decision.reason ? redactSecrets(decision.reason).slice(0, 1000) : undefined,
         date: decision.date ?? new Date().toISOString().slice(0, 10),
         updatedBy: decision.updatedBy ?? agentLabel,
-        tags: (decision.tags ?? []).map((t) => t.trim().slice(0, 40)).filter(Boolean).slice(0, 10),
+        tags: (decision.tags ?? [])
+          .map((t) => t.trim().slice(0, 40))
+          .filter(Boolean)
+          .slice(0, 10),
         status: decision.status ?? "accepted",
         ...(decision.supersedes ? { supersedes: decision.supersedes } : {}),
       };
       const decisions = ctx.decisions.map((d) =>
         decision.supersedes && (d.id === decision.supersedes || d.title === decision.supersedes)
           ? { ...d, status: "superseded" as const }
-          : d
+          : d,
       );
       const next: ProjectContext = {
         ...ctx,
@@ -327,7 +335,7 @@ export class ContextEngine {
     let decisions = ctx.decisions;
     if (tagFilter && tagFilter.length > 0) {
       decisions = decisions.filter((d) =>
-        tagFilter.some((tf) => d.tags.some((t) => t.toLowerCase() === tf))
+        tagFilter.some((tf) => d.tags.some((t) => t.toLowerCase() === tf)),
       );
     }
     if (q) {
@@ -370,9 +378,18 @@ export class ContextEngine {
     } else if (options?.section === "todos") {
       result = { ...base, todos: slicedTodos, omitted: { todos: omitted.todos } };
     } else if (options?.section === "issues") {
-      result = { ...base, knownIssues: slicedIssues, omitted: { knownIssues: omitted.knownIssues } };
+      result = {
+        ...base,
+        knownIssues: slicedIssues,
+        omitted: { knownIssues: omitted.knownIssues },
+      };
     } else if (options?.section === "files") {
-      result = { ...base, importantFiles: slicedFiles, recentFiles: (ctx.recentFiles ?? []).slice(-limit), omitted: { importantFiles: omitted.importantFiles } };
+      result = {
+        ...base,
+        importantFiles: slicedFiles,
+        recentFiles: (ctx.recentFiles ?? []).slice(-limit),
+        omitted: { importantFiles: omitted.importantFiles },
+      };
     } else if (options?.section === "history") {
       result = { ...base, history: slicedHistory, omitted: { history: omitted.history } };
     } else if (options?.section === "summary") {
@@ -433,7 +450,7 @@ export class ContextEngine {
       ...(ctx.decisions.length
         ? ctx.decisions.map(
             (d) =>
-              `- [${d.status}] **${d.title}** (${d.date})${d.tags.length ? ` [${d.tags.join(", ")}]` : ""}${d.reason ? ` — ${d.reason}` : ""}`
+              `- [${d.status}] **${d.title}** (${d.date})${d.tags.length ? ` [${d.tags.join(", ")}]` : ""}${d.reason ? ` — ${d.reason}` : ""}`,
           )
         : ["- (none)"]),
       "",

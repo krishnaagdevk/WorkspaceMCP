@@ -53,7 +53,12 @@ export function isAllowedOrigin(req: IncomingMessage, options?: OriginCheckOptio
     return false;
   }
   const host = parsed.hostname.toLowerCase();
-  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost")) {
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "[::1]" ||
+    host.endsWith(".localhost")
+  ) {
     return true;
   }
   if (options?.tunnelHost) {
@@ -84,7 +89,11 @@ export function isAllowedOrigin(req: IncomingMessage, options?: OriginCheckOptio
   return false;
 }
 
-export function setCorsHeaders(res: ServerResponse, req?: IncomingMessage, options?: OriginCheckOptions): void {
+export function setCorsHeaders(
+  res: ServerResponse,
+  req?: IncomingMessage,
+  options?: OriginCheckOptions,
+): void {
   const origin = req?.headers.origin;
   if (origin && req && isAllowedOrigin(req, options)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
@@ -93,7 +102,10 @@ export function setCorsHeaders(res: ServerResponse, req?: IncomingMessage, optio
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type, Accept, Mcp-Session-Id, mcp-session-id, Authorization, X-WorkspaceMCP-Token, X-Localbridge-Token, X-Repobridge-Token, X-WorkspaceMCP-Session"
+    "Content-Type, Accept, Mcp-Session-Id, mcp-session-id, Authorization, X-WorkspaceMCP-Token, X-Localbridge-Token, X-Repobridge-Token, X-WorkspaceMCP-Session",
   );
-  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id, mcp-session-id, X-WorkspaceMCP-Session");
+  res.setHeader(
+    "Access-Control-Expose-Headers",
+    "Mcp-Session-Id, mcp-session-id, X-WorkspaceMCP-Session",
+  );
 }

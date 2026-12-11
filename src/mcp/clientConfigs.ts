@@ -10,7 +10,8 @@ export interface ClientMcpConfigOptions {
   includeTools?: string[];
 }
 
-export type McpClientConfigTarget = "gemini" | "claudeCode" | "cursor" | "vscode" | "codex" | "kimi";
+export type McpClientConfigTarget =
+  "gemini" | "claudeCode" | "cursor" | "vscode" | "codex" | "kimi";
 
 export interface ClientConfigMeta {
   target: McpClientConfigTarget;
@@ -88,9 +89,9 @@ export function buildGeminiCliMcpConfig(options: ClientMcpConfigOptions): string
   const includeTools =
     options.includeTools ??
     (options.includeToolsProfile
-      ? MCP_TOOL_DEFINITIONS.filter((t) => isToolInProfile(t.name, options.includeToolsProfile!)).map(
-          (t) => t.name
-        )
+      ? MCP_TOOL_DEFINITIONS.filter((t) =>
+          isToolInProfile(t.name, options.includeToolsProfile!),
+        ).map((t) => t.name)
       : undefined);
 
   const serverEntry: Record<string, unknown> = {
@@ -176,17 +177,14 @@ function formatTomlKeySegment(name: string): string {
 /** Builds an OpenAI Codex CLI (`~/.codex/config.toml`) TOML MCP server snippet. */
 export function buildCodexMcpConfig(options: ClientMcpConfigOptions): string {
   const serverKey = formatTomlKeySegment(normalizeServerName(options.serverName));
-  const lines = [
-    `[mcp_servers.${serverKey}]`,
-    `url = "${escapeTomlString(options.endpointUrl)}"`,
-  ];
+  const lines = [`[mcp_servers.${serverKey}]`, `url = "${escapeTomlString(options.endpointUrl)}"`];
 
   const trimmedToken = options.token?.trim();
   if (trimmedToken) {
     lines.push(
       "",
       `[mcp_servers.${serverKey}.http_headers]`,
-      `Authorization = "Bearer ${escapeTomlString(trimmedToken)}"`
+      `Authorization = "Bearer ${escapeTomlString(trimmedToken)}"`,
     );
   }
 
@@ -195,7 +193,7 @@ export function buildCodexMcpConfig(options: ClientMcpConfigOptions): string {
 
 export function buildClientMcpConfig(
   target: McpClientConfigTarget,
-  options: ClientMcpConfigOptions
+  options: ClientMcpConfigOptions,
 ): string {
   switch (target) {
     case "gemini":
@@ -239,7 +237,7 @@ export function buildAiSetupPrompt(options: AiSetupPromptOptions): string {
     lines.push("", "## Active Projects");
     if (options.projectSlug) {
       lines.push(
-        `- **Current Window Project:** \`${options.projectSlug}\`${options.projectName ? ` (${options.projectName})` : ""}`
+        `- **Current Window Project:** \`${options.projectSlug}\`${options.projectName ? ` (${options.projectName})` : ""}`,
       );
     }
     if (options.lockedProjectUrl) {
@@ -260,7 +258,7 @@ export function buildAiSetupPrompt(options: AiSetupPromptOptions): string {
     "",
     "## Multi-Project Usage Rules",
     "1. At the start of a task, call `list_projects` to see all currently open exposed projects.",
-    "2. Pass `project: \"<slug>\"` on EVERY tool call when multiple projects are open.",
+    '2. Pass `project: "<slug>"` on EVERY tool call when multiple projects are open.',
     "3. Confirm the `[project: <name>]` header in tool outputs before making edits.",
     "",
     "## Ready-to-Use Config Snippet (JSON)",
@@ -268,7 +266,7 @@ export function buildAiSetupPrompt(options: AiSetupPromptOptions): string {
     buildClaudeCodeMcpConfig({
       endpointUrl: options.endpointUrl,
     }),
-    "```"
+    "```",
   );
 
   return lines.join("\n");

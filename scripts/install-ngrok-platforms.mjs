@@ -9,7 +9,7 @@ import path from "node:path";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(
-  readFileSync(path.join(root, "scripts", "ngrok-platform-packages.json"), "utf8")
+  readFileSync(path.join(root, "scripts", "ngrok-platform-packages.json"), "utf8"),
 );
 const { version, packages } = manifest;
 const specs = packages.map((name) => `${name}@${version}`);
@@ -19,16 +19,8 @@ console.log(`[WorkspaceMCP] Installing ${specs.length} ngrok platform packages @
 const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
 const result = spawnSync(
   npmCmd,
-  [
-    "install",
-    "--force",
-    "--no-save",
-    "--no-audit",
-    "--no-fund",
-    "--ignore-scripts",
-    ...specs,
-  ],
-  { cwd: root, stdio: "inherit", env: process.env, shell: process.platform === "win32" }
+  ["install", "--force", "--no-save", "--no-audit", "--no-fund", "--ignore-scripts", ...specs],
+  { cwd: root, stdio: "inherit", env: process.env, shell: process.platform === "win32" },
 );
 
 if (result.status !== 0) {

@@ -8,7 +8,7 @@ function makeWin(
   name: string,
   port: number,
   exposed = true,
-  lastHeartbeat = 1000
+  lastHeartbeat = 1000,
 ): RegisteredWindowEntry {
   return {
     slug,
@@ -50,48 +50,275 @@ describe("resolveRoute (30+ table-driven cases)", () => {
     expectCode?: string;
   }> = [
     // 0 windows
-    { label: "0 windows tools/call", body: toolCall("read_file"), entries: [], path: single, expectKind: "error", expectCode: "PROJECT_UNAVAILABLE" },
-    { label: "0 windows initialize", body: rpc("initialize"), entries: [], path: single, expectKind: "error", expectCode: "PROJECT_UNAVAILABLE" },
-    { label: "only hidden window", body: toolCall("read_file"), entries: [winHidden], path: single, expectKind: "error", expectCode: "PROJECT_UNAVAILABLE" },
+    {
+      label: "0 windows tools/call",
+      body: toolCall("read_file"),
+      entries: [],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_UNAVAILABLE",
+    },
+    {
+      label: "0 windows initialize",
+      body: rpc("initialize"),
+      entries: [],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_UNAVAILABLE",
+    },
+    {
+      label: "only hidden window",
+      body: toolCall("read_file"),
+      entries: [winHidden],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_UNAVAILABLE",
+    },
 
     // 1 exposed window (+ optional hidden)
-    { label: "1 window tools/call without project", body: toolCall("read_file"), entries: [winA], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "1 window + hidden without project", body: toolCall("read_file"), entries: [winA, winHidden], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "1 window matching project slug", body: toolCall("read_file", { project: "app-1111" }), entries: [winA], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "1 window matching project name", body: toolCall("read_file", { project: "frontend" }), entries: [winA], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "1 window wrong project", body: toolCall("read_file", { project: "other" }), entries: [winA], path: single, expectKind: "error", expectCode: "PROJECT_NOT_FOUND" },
-    { label: "1 window targeting hidden project", body: toolCall("read_file", { project: "secret-3333" }), entries: [winA, winHidden], path: single, expectKind: "error", expectCode: "PROJECT_NOT_FOUND" },
+    {
+      label: "1 window tools/call without project",
+      body: toolCall("read_file"),
+      entries: [winA],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "1 window + hidden without project",
+      body: toolCall("read_file"),
+      entries: [winA, winHidden],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "1 window matching project slug",
+      body: toolCall("read_file", { project: "app-1111" }),
+      entries: [winA],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "1 window matching project name",
+      body: toolCall("read_file", { project: "frontend" }),
+      entries: [winA],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "1 window wrong project",
+      body: toolCall("read_file", { project: "other" }),
+      entries: [winA],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_NOT_FOUND",
+    },
+    {
+      label: "1 window targeting hidden project",
+      body: toolCall("read_file", { project: "secret-3333" }),
+      entries: [winA, winHidden],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_NOT_FOUND",
+    },
 
     // 2+ exposed windows
-    { label: "2 windows tools/call without project -> PROJECT_REQUIRED", body: toolCall("read_file"), entries: [winA, winB], path: single, expectKind: "error", expectCode: "PROJECT_REQUIRED" },
-    { label: "2 windows tools/call with empty project -> PROJECT_REQUIRED", body: toolCall("read_file", { project: "   " }), entries: [winA, winB], path: single, expectKind: "error", expectCode: "PROJECT_REQUIRED" },
-    { label: "2 windows list_projects without project", body: toolCall("list_projects"), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "2 windows exact slug A", body: toolCall("read_file", { project: "app-1111" }), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "2 windows exact slug B", body: toolCall("read_file", { project: "app-2222" }), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-2222" },
-    { label: "2 windows exact name B", body: toolCall("read_file", { project: "Backend" }), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-2222" },
-    { label: "2 windows unique prefix app-1", body: toolCall("read_file", { project: "app-1" }), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "2 windows ambiguous prefix app-", body: toolCall("read_file", { project: "app-" }), entries: [winA, winB], path: single, expectKind: "error", expectCode: "PROJECT_AMBIGUOUS" },
-    { label: "2 windows unknown project", body: toolCall("read_file", { project: "nope" }), entries: [winA, winB], path: single, expectKind: "error", expectCode: "PROJECT_NOT_FOUND" },
+    {
+      label: "2 windows tools/call without project -> PROJECT_REQUIRED",
+      body: toolCall("read_file"),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_REQUIRED",
+    },
+    {
+      label: "2 windows tools/call with empty project -> PROJECT_REQUIRED",
+      body: toolCall("read_file", { project: "   " }),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_REQUIRED",
+    },
+    {
+      label: "2 windows list_projects without project",
+      body: toolCall("list_projects"),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "2 windows exact slug A",
+      body: toolCall("read_file", { project: "app-1111" }),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "2 windows exact slug B",
+      body: toolCall("read_file", { project: "app-2222" }),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-2222",
+    },
+    {
+      label: "2 windows exact name B",
+      body: toolCall("read_file", { project: "Backend" }),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-2222",
+    },
+    {
+      label: "2 windows unique prefix app-1",
+      body: toolCall("read_file", { project: "app-1" }),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "2 windows ambiguous prefix app-",
+      body: toolCall("read_file", { project: "app-" }),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_AMBIGUOUS",
+    },
+    {
+      label: "2 windows unknown project",
+      body: toolCall("read_file", { project: "nope" }),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_NOT_FOUND",
+    },
 
     // Non-tools/call methods pick stable earliest-registered exposed window
-    { label: "initialize picks most recent exposed", body: rpc("initialize"), entries: [winA, winB, winHidden], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "tools/list picks most recent exposed", body: rpc("tools/list"), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "prompts/list picks most recent exposed", body: rpc("prompts/list"), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "resources/list picks most recent exposed", body: rpc("resources/list"), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "ping picks most recent exposed", body: rpc("ping"), entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "notification without id", body: { jsonrpc: "2.0", method: "notifications/initialized" }, entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
+    {
+      label: "initialize picks most recent exposed",
+      body: rpc("initialize"),
+      entries: [winA, winB, winHidden],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "tools/list picks most recent exposed",
+      body: rpc("tools/list"),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "prompts/list picks most recent exposed",
+      body: rpc("prompts/list"),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "resources/list picks most recent exposed",
+      body: rpc("resources/list"),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "ping picks most recent exposed",
+      body: rpc("ping"),
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "notification without id",
+      body: { jsonrpc: "2.0", method: "notifications/initialized" },
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
 
     // Locked /p/<slug>/mcp mode
-    { label: "locked mode without project", body: toolCall("read_file"), entries: [winA, winB], path: lockedA, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "locked mode matching project", body: toolCall("read_file", { project: "app-1111" }), entries: [winA, winB], path: lockedA, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "locked mode mismatching project", body: toolCall("read_file", { project: "app-2222" }), entries: [winA, winB], path: lockedA, expectKind: "error", expectCode: "PROJECT_MISMATCH" },
-    { label: "locked mode hidden project -> PROJECT_NOT_FOUND", body: toolCall("read_file"), entries: [winA, winHidden], path: lockedHidden, expectKind: "error", expectCode: "PROJECT_NOT_FOUND" },
+    {
+      label: "locked mode without project",
+      body: toolCall("read_file"),
+      entries: [winA, winB],
+      path: lockedA,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "locked mode matching project",
+      body: toolCall("read_file", { project: "app-1111" }),
+      entries: [winA, winB],
+      path: lockedA,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "locked mode mismatching project",
+      body: toolCall("read_file", { project: "app-2222" }),
+      entries: [winA, winB],
+      path: lockedA,
+      expectKind: "error",
+      expectCode: "PROJECT_MISMATCH",
+    },
+    {
+      label: "locked mode hidden project -> PROJECT_NOT_FOUND",
+      body: toolCall("read_file"),
+      entries: [winA, winHidden],
+      path: lockedHidden,
+      expectKind: "error",
+      expectCode: "PROJECT_NOT_FOUND",
+    },
 
     // Batch & malformed payloads
-    { label: "batch same project", body: [rpc("ping"), toolCall("read_file", { project: "app-1111" })], entries: [winA, winB], path: single, expectKind: "forward", expectTarget: "app-1111" },
-    { label: "batch mixed projects -> error", body: [toolCall("read_file", { project: "app-1111" }), toolCall("read_file", { project: "app-2222" })], entries: [winA, winB], path: single, expectKind: "error", expectCode: "PROJECT_AMBIGUOUS" },
-    { label: "empty batch -> INVALID_REQUEST", body: [], entries: [winA], path: single, expectKind: "error", expectCode: "INVALID_REQUEST" },
-    { label: "malformed body -> INVALID_REQUEST", body: "not-an-object", entries: [winA], path: single, expectKind: "error", expectCode: "INVALID_REQUEST" },
+    {
+      label: "batch same project",
+      body: [rpc("ping"), toolCall("read_file", { project: "app-1111" })],
+      entries: [winA, winB],
+      path: single,
+      expectKind: "forward",
+      expectTarget: "app-1111",
+    },
+    {
+      label: "batch mixed projects -> error",
+      body: [
+        toolCall("read_file", { project: "app-1111" }),
+        toolCall("read_file", { project: "app-2222" }),
+      ],
+      entries: [winA, winB],
+      path: single,
+      expectKind: "error",
+      expectCode: "PROJECT_AMBIGUOUS",
+    },
+    {
+      label: "empty batch -> INVALID_REQUEST",
+      body: [],
+      entries: [winA],
+      path: single,
+      expectKind: "error",
+      expectCode: "INVALID_REQUEST",
+    },
+    {
+      label: "malformed body -> INVALID_REQUEST",
+      body: "not-an-object",
+      entries: [winA],
+      path: single,
+      expectKind: "error",
+      expectCode: "INVALID_REQUEST",
+    },
   ];
 
   for (const tc of cases) {
@@ -110,8 +337,16 @@ describe("resolveRoute (30+ table-driven cases)", () => {
   it("LB-P4-T02: routes 10 tools/list calls to the same stable window despite alternating heartbeats", () => {
     const slugs: string[] = [];
     for (let i = 0; i < 10; i++) {
-      const a = { ...winA, startedAt: "2026-12-10T00:00:01Z", lastHeartbeat: i % 2 === 0 ? 5000 : 1000 };
-      const b = { ...winB, startedAt: "2026-12-10T00:00:02Z", lastHeartbeat: i % 2 === 0 ? 1000 : 5000 };
+      const a = {
+        ...winA,
+        startedAt: "2026-12-10T00:00:01Z",
+        lastHeartbeat: i % 2 === 0 ? 5000 : 1000,
+      };
+      const b = {
+        ...winB,
+        startedAt: "2026-12-10T00:00:02Z",
+        lastHeartbeat: i % 2 === 0 ? 1000 : 5000,
+      };
       const res = resolveRoute(rpc("tools/list"), [a, b], single);
       assert.equal(res.kind, "forward");
       if (res.kind === "forward") {

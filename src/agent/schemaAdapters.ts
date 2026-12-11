@@ -26,7 +26,7 @@ export function adaptSchemaForGemini(schema: Record<string, unknown>): Record<st
       out[key] = value.map((item) =>
         item && typeof item === "object" && !Array.isArray(item)
           ? adaptSchemaForGemini(item as Record<string, unknown>)
-          : item
+          : item,
       );
     } else if (value && typeof value === "object") {
       out[key] = adaptSchemaForGemini(value as Record<string, unknown>);

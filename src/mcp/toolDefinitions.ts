@@ -642,7 +642,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
 ];
 
 const TOOL_ANNOTATIONS_BY_NAME = new Map<string, McpToolAnnotations>(
-  MCP_TOOL_DEFINITIONS.map((tool) => [tool.name, tool.annotations])
+  MCP_TOOL_DEFINITIONS.map((tool) => [tool.name, tool.annotations]),
 );
 
 export function getToolAnnotations(toolName: string): McpToolAnnotations {
@@ -663,6 +663,8 @@ const LITE_PROFILE_TOOLS = new Set([
   "create_file",
   "run_command",
   "run_checks",
+  "apply_and_verify",
+  "get_repo_map",
   "git_status",
   "git_diff",
   "create_checkpoint",
@@ -685,7 +687,6 @@ const CORE_PROFILE_TOOLS = new Set([
   "start_process",
   "stop_process",
   "get_diagnostics",
-  "get_repo_map",
   "add_project_decision",
   "get_workspace_info",
   "list_checkpoints",
@@ -711,7 +712,7 @@ export function isToolInProfile(toolName: string, profile: ToolProfile): boolean
  */
 export function selectDefaultProfileForClient(
   clientName?: string,
-  configuredProfile?: ToolProfile
+  configuredProfile?: ToolProfile,
 ): ToolProfile {
   if (configuredProfile) {
     return configuredProfile;

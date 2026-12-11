@@ -37,10 +37,12 @@ export interface HubConnectionInfo {
   hubSecret: string;
 }
 
-export function computeHubConfigHash(options: Pick<
-  EnsureHubOptions,
-  "requireAuth" | "publicEnabled" | "publicProvider" | "ngrokStaticDomain" | "allowedOrigins"
->): string {
+export function computeHubConfigHash(
+  options: Pick<
+    EnsureHubOptions,
+    "requireAuth" | "publicEnabled" | "publicProvider" | "ngrokStaticDomain" | "allowedOrigins"
+  >,
+): string {
   return crypto
     .createHash("sha256")
     .update(
@@ -50,7 +52,7 @@ export function computeHubConfigHash(options: Pick<
         publicProvider: options.publicProvider,
         ngrokStaticDomain: options.ngrokStaticDomain ?? "",
         allowedOrigins: options.allowedOrigins ?? [],
-      })
+      }),
     )
     .digest("hex");
 }
@@ -77,7 +79,7 @@ export async function syncHubAuth(
     namedTokenHashes?: string[];
     projectTokenHashes?: Record<string, string>;
   },
-  baseDir?: string
+  baseDir?: string,
 ): Promise<boolean> {
   const dir = baseDir ?? defaultHubBaseDir();
   const reg = await readHubRegistry(dir);
@@ -104,7 +106,7 @@ export async function syncHubAuth(
 async function waitForRunningHub(
   baseDir: string,
   requirePublicUrl: boolean,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<HubProcessInfo | undefined> {
   const deadline = Date.now() + timeoutMs;
   const errFile = path.join(baseDir, "hub-last-error.txt");
@@ -170,7 +172,7 @@ export async function ensureHubRunning(options: EnsureHubOptions): Promise<HubCo
 
   const daemonConfigPath = path.join(
     baseDir,
-    `hub-config-${process.pid}-${crypto.randomBytes(4).toString("hex")}.json`
+    `hub-config-${process.pid}-${crypto.randomBytes(4).toString("hex")}.json`,
   );
   const daemonConfig: HubDaemonConfig = {
     baseDir,
@@ -188,7 +190,10 @@ export async function ensureHubRunning(options: EnsureHubOptions): Promise<HubCo
     allowedOrigins: options.allowedOrigins,
     configHash,
   };
-  await fs.writeFile(daemonConfigPath, JSON.stringify(daemonConfig), { encoding: "utf8", mode: 0o600 });
+  await fs.writeFile(daemonConfigPath, JSON.stringify(daemonConfig), {
+    encoding: "utf8",
+    mode: 0o600,
+  });
 
   const daemonScript = path.join(options.extensionPath, "dist", "hubDaemon.js");
   const child = spawn(process.execPath, [daemonScript], {
@@ -232,7 +237,7 @@ export async function registerWindowWithHub(
     tokenHash?: string;
     sharedTokenHash?: string;
     namedTokenHashes?: string[];
-  }
+  },
 ): Promise<{ publicUrl?: string; localBaseUrl: string }> {
   const res = await fetch(`http://127.0.0.1:${hub.port}/_hub/register`, {
     method: "POST",
@@ -260,7 +265,7 @@ export async function sendHubHeartbeat(
     branch?: string;
     dirty?: boolean;
     exposed?: boolean;
-  }
+  },
 ): Promise<boolean> {
   try {
     const res = await fetch(`http://127.0.0.1:${hub.port}/_hub/heartbeat`, {
@@ -285,7 +290,7 @@ export async function sendHubHeartbeat(
 export async function setHubProjectExposure(
   hub: HubConnectionInfo,
   slug: string,
-  exposed: boolean
+  exposed: boolean,
 ): Promise<void> {
   await fetch(`http://127.0.0.1:${hub.port}/_hub/expose`, {
     method: "POST",
@@ -301,7 +306,7 @@ export async function setHubProjectExposure(
 export async function unregisterWindowFromHub(
   hub: HubConnectionInfo,
   slug: string,
-  pid: number
+  pid: number,
 ): Promise<void> {
   await fetch(`http://127.0.0.1:${hub.port}/_hub/unregister`, {
     method: "POST",

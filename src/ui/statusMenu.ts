@@ -57,6 +57,12 @@ export async function showStatusMenu(connectionService: ConnectionService): Prom
     kind: vscode.QuickPickItemKind.Separator,
   });
 
+  items.push({
+    label: "$(plug) Connect an AI Client…",
+    detail: "Guided setup for Claude, Gemini, ChatGPT, Grok, Kimi and more",
+    action: () => vscode.commands.executeCommand("workspacemcp.setupWizard"),
+  });
+
   // Action: Copy MCP Endpoint
   if (isRunning && endpoint) {
     items.push({
@@ -69,7 +75,13 @@ export async function showStatusMenu(connectionService: ConnectionService): Prom
       detail: "Copies URL with access_token query parameter for URL-only clients",
       action: () => connectionService.copyAuthenticatedConnectorUrl(),
     });
-    for (const target of ["gemini", "claudeCode", "cursor", "vscode", "codex"] as McpClientConfigTarget[]) {
+    for (const target of [
+      "gemini",
+      "claudeCode",
+      "cursor",
+      "vscode",
+      "codex",
+    ] as McpClientConfigTarget[]) {
       const meta = CLIENT_CONFIG_META[target];
       items.push({
         label: `$(json) Copy MCP Config (for ${meta.label})`,
@@ -124,22 +136,21 @@ export async function showStatusMenu(connectionService: ConnectionService): Prom
     });
   }
 
+  items.push({
+    label: "$(shield) Manage Client Tokens…",
+    detail: "See last used, change access level, set expiry, copy or revoke tokens",
+    action: () => vscode.commands.executeCommand("workspacemcp.manageTokens"),
+  });
+
   // Action: Open Settings
-  items.push({
-    label: "$(key) Create Client Token (Named)",
-    detail: "Generate a dedicated token for a specific AI client (e.g. Claude, Gemini, Cursor)",
-    action: () => vscode.commands.executeCommand("workspacemcp.createNamedToken"),
-  });
-  items.push({
-    label: "$(trash) Revoke Client Token",
-    detail: "Revoke a previously created per-client token",
-    action: () => vscode.commands.executeCommand("workspacemcp.revokeNamedToken"),
-  });
   items.push({
     label: "$(gear) Open Settings",
     detail: "Open WorkspaceMCP configuration in VS Code Settings",
     action: () =>
-      vscode.commands.executeCommand("workbench.action.openSettings", "@ext:krishnaagarwal.workspacemcp"),
+      vscode.commands.executeCommand(
+        "workbench.action.openSettings",
+        "@ext:krishnaagarwal.workspacemcp",
+      ),
   });
 
   // Action: Restart / Stop / Start

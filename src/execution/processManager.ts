@@ -133,7 +133,11 @@ export class ProcessManager {
     return p ? this.toSummary(p) : undefined;
   }
 
-  startProcess(command: string, cwd: string, shell?: string): { processId: string; pid: number | undefined; status: "running" } {
+  startProcess(
+    command: string,
+    cwd: string,
+    shell?: string,
+  ): { processId: string; pid: number | undefined; status: "running" } {
     this.pruneFinished();
     let runningCount = 0;
     for (const entry of this.processes.values()) {
@@ -220,7 +224,7 @@ export class ProcessManager {
   readOutput(
     processId: string,
     maxLines?: number,
-    maxBytes?: number
+    maxBytes?: number,
   ): {
     processId: string;
     status: ManagedProcessStatus;
@@ -261,7 +265,7 @@ export class ProcessManager {
       isRegex?: boolean;
       timeoutMs?: number;
       stream?: "stdout" | "stderr" | "both";
-    }
+    },
   ): Promise<{
     processId: string;
     matched: boolean;
@@ -443,7 +447,12 @@ export class ProcessManager {
     }
   }
 
-  findListeningServers(): { port: number; protocol: "http"; status: "listening"; processId: string }[] {
+  findListeningServers(): {
+    port: number;
+    protocol: "http";
+    status: "listening";
+    processId: string;
+  }[] {
     const out: { port: number; protocol: "http"; status: "listening"; processId: string }[] = [];
     for (const p of this.processes.values()) {
       if (p.listeningPort && p.status === "running") {

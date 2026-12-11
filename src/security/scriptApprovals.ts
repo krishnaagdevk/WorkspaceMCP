@@ -21,7 +21,11 @@ export interface WorkspaceStateLike {
 
 const TRUSTED_FINGERPRINTS_KEY = "workspacemcp.trustedScriptFingerprints";
 
-function findNearestFile(startDir: string, rootDir: string, fileNames: string[]): string | undefined {
+function findNearestFile(
+  startDir: string,
+  rootDir: string,
+  fileNames: string[],
+): string | undefined {
   let current = path.resolve(startDir);
   const root = path.resolve(rootDir);
 
@@ -76,7 +80,11 @@ function extractNpmScriptName(command: string): string | undefined {
  * Resolves the underlying script/config text for a check command and computes
  * a deterministic SHA-256 fingerprint over workspace root, command, and script content.
  */
-export function resolveCheckScript(root: string, cwd: string, command: string): ResolvedCheckScript {
+export function resolveCheckScript(
+  root: string,
+  cwd: string,
+  command: string,
+): ResolvedCheckScript {
   const normalizedRoot = path.resolve(root);
   const normalizedCwd = path.resolve(cwd);
   const npmScriptName = extractNpmScriptName(command);
@@ -133,7 +141,7 @@ export function resolveCheckScript(root: string, cwd: string, command: string): 
         command: command.trim(),
         sourceFile,
         scriptEntries,
-      })
+      }),
     )
     .digest("hex");
 

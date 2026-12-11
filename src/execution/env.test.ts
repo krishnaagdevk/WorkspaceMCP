@@ -44,7 +44,7 @@ describe("resolveShellInvocation", () => {
       "win32",
       undefined,
       (p) => p.includes("Git\\bin\\bash.exe") || p.includes("Git/bin/bash.exe"),
-      { ProgramFiles: "C:\\Program Files" }
+      { ProgramFiles: "C:\\Program Files" },
     );
     assert.equal(autoBash.kind, "bash");
 

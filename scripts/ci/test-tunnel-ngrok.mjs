@@ -31,7 +31,7 @@ try {
   tunnel = await withTimeout(
     startNgrokTunnel(localPort, { authtoken }, log),
     120_000,
-    "ngrok tunnel start"
+    "ngrok tunnel start",
   );
 
   const base = tunnel.publicBaseUrl;
@@ -48,7 +48,7 @@ try {
       isOk: (res) => res.ok || res.status === 404,
     }),
     90_000,
-    "ngrok HTTPS probe"
+    "ngrok HTTPS probe",
   );
 
   console.log("ngrok tunnel reachable (HTTPS probe completed)");

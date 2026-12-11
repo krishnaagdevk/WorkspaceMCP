@@ -14,12 +14,7 @@ export async function clearPersistedExtensionData(context: vscode.ExtensionConte
   }
 
   const config = vscode.workspace.getConfiguration("workspacemcp");
-  const keys = [
-    "ngrok.authtoken",
-    "ngrok.domain",
-    "ngrok.enabled",
-    "public.provider",
-  ] as const;
+  const keys = ["ngrok.authtoken", "ngrok.domain", "ngrok.enabled", "public.provider"] as const;
   for (const key of keys) {
     await config.update(key, undefined, vscode.ConfigurationTarget.Global);
   }

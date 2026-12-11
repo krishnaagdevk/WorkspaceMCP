@@ -8,7 +8,11 @@ export interface SelfTestProbeResult {
 
 function parseJsonRpcResponse(rawText: string): {
   error?: { message?: string };
-  result?: { tools?: Array<{ name?: string }>; isError?: boolean; content?: Array<{ text?: string }> };
+  result?: {
+    tools?: Array<{ name?: string }>;
+    isError?: boolean;
+    content?: Array<{ text?: string }>;
+  };
 } {
   const jsonLine =
     rawText
@@ -26,7 +30,7 @@ function parseJsonRpcResponse(rawText: string): {
 export async function probeMcpEndpoint(
   url: string,
   headers: Record<string, string>,
-  timeoutMs = 8000
+  timeoutMs = 8000,
 ): Promise<SelfTestProbeResult> {
   const started = Date.now();
   try {
@@ -70,7 +74,11 @@ export async function probeMcpEndpoint(
 
     const listParsed = parseJsonRpcResponse(await listRes.text());
     if (listParsed.error) {
-      return { ok: false, layer: "session", error: listParsed.error.message ?? "tools/list RPC error" };
+      return {
+        ok: false,
+        layer: "session",
+        error: listParsed.error.message ?? "tools/list RPC error",
+      };
     }
     const tools = listParsed.result?.tools ?? [];
     const toolCount = tools.length;
@@ -78,7 +86,12 @@ export async function probeMcpEndpoint(
       return { ok: false, layer: "session", toolCount: 0, error: "tools/list returned 0 tools" };
     }
 
-    const preferredProbeTools = ["start_session", "get_workspace_info", "git_status", "list_projects"];
+    const preferredProbeTools = [
+      "start_session",
+      "get_workspace_info",
+      "git_status",
+      "list_projects",
+    ];
     const toolName =
       preferredProbeTools.find((name) => tools.some((t) => t.name === name)) ??
       tools[0]?.name ??
@@ -101,7 +114,12 @@ export async function probeMcpEndpoint(
 
     const toolParsed = parseJsonRpcResponse(await toolRes.text());
     if (toolParsed.error) {
-      return { ok: false, layer: "tool", toolCount, error: toolParsed.error.message ?? "tools/call RPC error" };
+      return {
+        ok: false,
+        layer: "tool",
+        toolCount,
+        error: toolParsed.error.message ?? "tools/call RPC error",
+      };
     }
     if (toolParsed.result?.isError) {
       const msg = toolParsed.result.content?.[0]?.text ?? "Tool returned isError=true";

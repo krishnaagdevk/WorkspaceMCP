@@ -29,7 +29,10 @@ export function isNeverAutoTool(toolName: string): boolean {
 }
 
 export function isProtectedConfigTarget(target: string): boolean {
-  const norm = target.replace(/\\/g, "/").replace(/^\.\/+/, "").toLowerCase();
+  const norm = target
+    .replace(/\\/g, "/")
+    .replace(/^\.\/+/, "")
+    .toLowerCase();
   if (!norm) {
     return false;
   }
@@ -59,7 +62,7 @@ export function evaluateAutonomyPolicy(
   autonomy: AutonomyLevel,
   toolName: string,
   target: string,
-  sensitiveOverride?: boolean
+  sensitiveOverride?: boolean,
 ): "allow" | "deny" | "prompt" {
   if (toolPolicy === "blocked") {
     return "deny";

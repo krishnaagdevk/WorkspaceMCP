@@ -61,7 +61,7 @@ const s = http.createServer((q, r) => r.end("ok"));
 s.listen(0, "127.0.0.1", () => console.log("PORT:" + s.address().port));
 setInterval(() => {}, 1000);
 `,
-      "utf8"
+      "utf8",
     );
     const pm = new ProcessManager(EXECUTION_LIMIT_DEFAULTS);
     try {
@@ -75,7 +75,9 @@ setInterval(() => {}, 1000);
       await pm.stopProcess(processId, false);
       await new Promise((r) => setTimeout(r, 200));
 
-      await assert.rejects(() => fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(500) }));
+      await assert.rejects(() =>
+        fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(500) }),
+      );
     } finally {
       pm.disposeAll();
       fs.rmSync(scriptPath, { force: true });

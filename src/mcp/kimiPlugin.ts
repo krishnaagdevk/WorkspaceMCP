@@ -212,18 +212,9 @@ export function buildKimiPluginManifest(options: KimiPluginOptions): Record<stri
     version: "0.1.0",
     description:
       "Connect Kimi to your local VS Code workspace via the WorkspaceMCP MCP server: read, search, and edit files, run git and tests, and use LSP intelligence with your approval.",
-    keywords: [
-      "vscode",
-      "workspace",
-      "workspacemcp",
-      "mcp",
-      "coding",
-      "git",
-      "lsp",
-      "developer",
-    ],
+    keywords: ["vscode", "workspace", "workspacemcp", "mcp", "coding", "git", "lsp", "developer"],
     author: "WorkspaceMCP User",
-    homepage: "https://workspacemcp.widgetkraft.com/",
+    homepage: "/",
     license: "MIT",
     skills: "./skills/",
     skillInstructions:
@@ -236,7 +227,7 @@ export function buildKimiPluginManifest(options: KimiPluginOptions): Record<stri
       longDescription:
         "Connects Kimi to your local VS Code workspace through the WorkspaceMCP MCP server. Read, search, and edit project files, run git commands, execute tests and shell commands, inspect language-server diagnostics, and navigate symbols with LSP — with your explicit approval for every sensitive or destructive action in VS Code.",
       developerName: "WorkspaceMCP User",
-      websiteURL: "https://workspacemcp.widgetkraft.com/",
+      websiteURL: "/",
       iconUrl: "https://code.visualstudio.com/favicon.ico",
       category: "DEVELOPER",
       brandColor: {

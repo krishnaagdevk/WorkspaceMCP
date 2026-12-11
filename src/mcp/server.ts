@@ -14,7 +14,11 @@ import { contentSha256 } from "../filesystem/contentHash.js";
 import { resolveProjectRef } from "../hub/projectIdentity.js";
 import { readHubRegistry } from "../hub/registry.js";
 import { computeIdempotencyKey, IdempotencyStore } from "./idempotency.js";
-import { buildSessionBootstrapPayload, registerMcpTools, type ToolHandlersContext } from "./tools.js";
+import {
+  buildSessionBootstrapPayload,
+  registerMcpTools,
+  type ToolHandlersContext,
+} from "./tools.js";
 import {
   isToolInProfile,
   MCP_TOOL_DEFINITIONS,
@@ -136,7 +140,9 @@ export function isToolAllowedForScope(toolName: string, scope: TokenScope): bool
 function resolvePackageVersion(): string {
   const candidates = [
     typeof __dirname !== "undefined" ? path.resolve(__dirname, "..", "package.json") : undefined,
-    typeof __dirname !== "undefined" ? path.resolve(__dirname, "..", "..", "package.json") : undefined,
+    typeof __dirname !== "undefined"
+      ? path.resolve(__dirname, "..", "..", "package.json")
+      : undefined,
     path.resolve(process.cwd(), "package.json"),
   ].filter((p): p is string => Boolean(p));
 
@@ -144,7 +150,11 @@ function resolvePackageVersion(): string {
     try {
       const raw = fs.readFileSync(candidate, "utf8");
       const parsed = JSON.parse(raw) as { name?: string; version?: string };
-      if (parsed.name === "workspacemcp" && typeof parsed.version === "string" && parsed.version.trim()) {
+      if (
+        parsed.name === "workspacemcp" &&
+        typeof parsed.version === "string" &&
+        parsed.version.trim()
+      ) {
         return parsed.version.trim();
       }
     } catch {
@@ -177,7 +187,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
         `Connect ${clientName}? It will send the sign-in code to ${redirectHost}. Only continue if you just started this connection.`,
         { modal: true },
         "Connect",
-        "Deny"
+        "Deny",
       );
       return choice === "Connect";
     },
@@ -190,7 +200,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
     tokenId?: string,
     mcpSessionId?: string,
     resolvedProfile?: ToolProfile,
-    includeProjectParam = false
+    includeProjectParam = false,
   ): {
     server: McpServer;
     setClientName: (name: string | undefined) => void;
@@ -208,7 +218,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
           "Read files before editing. Create a checkpoint before multi-file changes. " +
           "Prefer edit_file for one file and apply_patch for multiple files. " +
           "Run run_checks after edits and report failures honestly.",
-      }
+      },
     );
 
     let sessionClientName: string | undefined;
@@ -216,7 +226,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
     const resolveClientLabel = (): string => {
       const base = getMcpClientDisplayLabel(
         server,
-        sessionClientName ?? getMcpClientInfoName(server)
+        sessionClientName ?? getMcpClientInfoName(server),
       );
       if (!tokenName) {
         return base;
@@ -242,7 +252,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       services.sessionApprovals,
       services.scriptApprovals,
       services.audit,
-      resolvePrincipalKey
+      resolvePrincipalKey,
     );
 
     const projectIdentity =
@@ -287,7 +297,10 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
         if (cfg.inputSchema && cfg.inputSchema instanceof z.ZodObject) {
           nextSchema = cfg.inputSchema.extend({ project: projectSchemaField });
         } else if (cfg.inputSchema && typeof cfg.inputSchema === "object") {
-          nextSchema = { ...(cfg.inputSchema as Record<string, unknown>), project: projectSchemaField };
+          nextSchema = {
+            ...(cfg.inputSchema as Record<string, unknown>),
+            project: projectSchemaField,
+          };
         } else {
           nextSchema = { project: projectSchemaField };
         }
@@ -330,13 +343,17 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
           return toolErrorFromWorkspaceMCP(
             new WorkspaceMCPError(
               "USER_PERMISSION_DENIED",
-              `Token scope '${tokenScope}' does not permit '${name}'.`
-            )
+              `Token scope '${tokenScope}' does not permit '${name}'.`,
+            ),
           );
         }
         const def = TOOL_DEF_MAP.get(name);
         const reqId = requestIdStorage.getStore();
-        if (def && !def.annotations.readOnlyHint && (IDEMPOTENT_MUTATION_TOOLS.has(name) || Boolean(reqId))) {
+        if (
+          def &&
+          !def.annotations.readOnlyHint &&
+          (IDEMPOTENT_MUTATION_TOOLS.has(name) || Boolean(reqId))
+        ) {
           const a = argObj as {
             path?: unknown;
             destination?: unknown;
@@ -351,7 +368,9 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
           }
           if (name === "apply_patch" && typeof a.patch_text === "string") {
             for (const line of a.patch_text.split(/\r?\n/)) {
-              const m = line.match(/^\*\*\*\s+(?:Update File|Add File|Delete File|Move to):\s*(.+)$/);
+              const m = line.match(
+                /^\*\*\*\s+(?:Update File|Add File|Delete File|Move to):\s*(.+)$/,
+              );
               if (m?.[1]?.trim()) {
                 affectedPaths.push(m[1].trim());
               }
@@ -372,7 +391,10 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
                 try {
                   const resolved = await workspace.resolve(p);
                   const content = await resolved.fs.readFileIfExists(resolved.relativePath);
-                  out.push({ path: p, sha256: content === undefined ? null : contentSha256(content) });
+                  out.push({
+                    path: p,
+                    sha256: content === undefined ? null : contentSha256(content),
+                  });
                 } catch {
                   out.push({ path: p, sha256: null });
                 }
@@ -380,10 +402,15 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
               return out;
             },
             run: () =>
-              (cb as (a: unknown, e: unknown) => Promise<{ content?: Array<{ type: string; text?: string }>; isError?: boolean }>)(
-                args,
-                extra
-              ),
+              (
+                cb as (
+                  a: unknown,
+                  e: unknown,
+                ) => Promise<{
+                  content?: Array<{ type: string; text?: string }>;
+                  isError?: boolean;
+                }>
+              )(args, extra),
           });
         }
         return (cb as (a: unknown, e: unknown) => unknown)(args, extra);
@@ -392,7 +419,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       return (origRegisterTool as (...args: unknown[]) => unknown)(
         name,
         { ...cfg, inputSchema: nextSchema },
-        wrappedCb
+        wrappedCb,
       );
     }) as typeof server.registerTool;
 
@@ -403,7 +430,8 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       "workspacemcp://project-context",
       {
         title: "Shared Project Context",
-        description: "Agent-independent project summary, objective, active task, decisions, TODOs, and recent file touches.",
+        description:
+          "Agent-independent project summary, objective, active task, decisions, TODOs, and recent file touches.",
         mimeType: "application/json",
       },
       async (uri) => {
@@ -417,7 +445,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             },
           ],
         };
-      }
+      },
     );
 
     server.registerResource(
@@ -425,7 +453,8 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       "workspacemcp://handoff-prompt",
       {
         title: "AI Handoff Summary",
-        description: "Ready-to-read Markdown handoff summary for continuing work from another AI client.",
+        description:
+          "Ready-to-read Markdown handoff summary for continuing work from another AI client.",
         mimeType: "text/markdown",
       },
       async (uri) => {
@@ -443,14 +472,15 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             },
           ],
         };
-      }
+      },
     );
 
     server.registerPrompt(
       "start_session",
       {
         title: "Start WorkspaceMCP Session",
-        description: "One-call session bootstrap: project, git status, context, checks, checkpoint, and rules.",
+        description:
+          "One-call session bootstrap: project, git status, context, checks, checkpoint, and rules.",
       },
       async () => {
         const payload = await buildSessionBootstrapPayload(ctx);
@@ -465,14 +495,15 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             },
           ],
         };
-      }
+      },
     );
 
     server.registerPrompt(
       "select_project",
       {
         title: "Select Project Workflow",
-        description: "Workflow for selecting and pinning a project across multi-project WorkspaceMCP sessions.",
+        description:
+          "Workflow for selecting and pinning a project across multi-project WorkspaceMCP sessions.",
       },
       async () => ({
         messages: [
@@ -483,19 +514,20 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
               text:
                 "Several projects may be open. At the start of a task:\n" +
                 "1. Call list_projects to see open projects (slug, name, folder, branch, dirty, exposed).\n" +
-                "2. Pick the target project and pass `project: \"<slug>\"` on EVERY subsequent tool call.\n" +
+                '2. Pick the target project and pass `project: "<slug>"` on EVERY subsequent tool call.\n' +
                 "3. State the project name at the top of each reply.",
             },
           },
         ],
-      })
+      }),
     );
 
     server.registerPrompt(
       "resume_handoff",
       {
         title: "Resume Work from Another AI Client",
-        description: "Loads shared project context and working tree status so a new AI client can seamlessly continue.",
+        description:
+          "Loads shared project context and working tree status so a new AI client can seamlessly continue.",
       },
       async () => {
         const project = await services.context.getContext();
@@ -514,14 +546,15 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             },
           ],
         };
-      }
+      },
     );
 
     server.registerPrompt(
       "coding_workflow",
       {
         title: "WorkspaceMCP Coding Workflow",
-        description: "Recommended loop: get context, read files, edit, check diagnostics, run_checks, update context.",
+        description:
+          "Recommended loop: get context, read files, edit, check diagnostics, run_checks, update context.",
       },
       async () => ({
         messages: [
@@ -541,7 +574,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             },
           },
         ],
-      })
+      }),
     );
 
     return {
@@ -554,17 +587,16 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
 
   const startSession = async (
     initializeBody?: unknown,
-    tokenName?: string
+    tokenName?: string,
   ): Promise<StreamableHTTPServerTransport> => {
     const { server, setClientName } = createMcpServer(tokenName);
-    let transport!: StreamableHTTPServerTransport;
 
     const clientFromInit = extractClientInfoName(initializeBody);
     if (clientFromInit) {
       setClientName(clientFromInit);
     }
 
-    transport = new StreamableHTTPServerTransport({
+    const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (sessionId) => {
         const sdkName = getMcpClientInfoName(server);
@@ -580,6 +612,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
           lastActivityAt: Date.now(),
           inFlightRequests: 0,
         });
+        ensureSweepTimer();
         if (name) {
           const suffix = tokenName && name !== tokenName ? ` [${tokenName}]` : "";
           log.info(`MCP client connected: ${getMcpClientDisplayLabel(server, name)}${suffix}`);
@@ -590,6 +623,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
     transport.onclose = () => {
       if (transport.sessionId) {
         sessions.delete(transport.sessionId);
+        maybeStopSweepTimer();
       }
     };
 
@@ -600,7 +634,9 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
   const server = http.createServer(async (req, res) => {
     const cfgAllowedOrigins = (() => {
       try {
-        return vscode.workspace.getConfiguration("workspacemcp").get<string[]>("mcp.allowedOrigins", []);
+        return vscode.workspace
+          .getConfiguration("workspacemcp")
+          .get<string[]>("mcp.allowedOrigins", []);
       } catch {
         return [];
       }
@@ -631,7 +667,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       tokenScope: TokenScope = "full",
       tokenId?: string,
       pathProfile?: ToolProfile,
-      tokenProfile?: ToolProfile
+      tokenProfile?: ToolProfile,
     ): Promise<void> => {
       const clientFromInit = extractClientInfoName(body);
       const effectiveProfile =
@@ -639,7 +675,10 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
         tokenProfile ??
         options.toolProfile ??
         selectDefaultProfileForClient(clientFromInit ?? tokenName);
-      const reg = await readHubRegistry(options.hubBaseDir).catch(() => ({ version: 1 as const, windows: {} }));
+      const reg = await readHubRegistry(options.hubBaseDir).catch(() => ({
+        version: 1 as const,
+        windows: {},
+      }));
       const exposedCount = Object.values(reg.windows).filter((w) => w.exposed).length;
       const includeProjectParam = exposedCount >= 2;
       const { server, setClientName } = createMcpServer(
@@ -648,7 +687,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
         tokenId,
         undefined,
         effectiveProfile,
-        includeProjectParam
+        includeProjectParam,
       );
       if (clientFromInit) {
         setClientName(clientFromInit);
@@ -673,15 +712,19 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
         body &&
         typeof body === "object" &&
         !Array.isArray(body) &&
-        typeof (body as { params?: { arguments?: { request_id?: unknown } } }).params?.arguments?.request_id === "string"
-          ? ((body as { params?: { arguments?: { request_id?: string } } }).params?.arguments?.request_id as string)
+        typeof (body as { params?: { arguments?: { request_id?: unknown } } }).params?.arguments
+          ?.request_id === "string"
+          ? ((body as { params?: { arguments?: { request_id?: string } } }).params?.arguments
+              ?.request_id as string)
           : undefined;
       const rawArgSession =
         body &&
         typeof body === "object" &&
         !Array.isArray(body) &&
-        typeof (body as { params?: { arguments?: { session?: unknown } } }).params?.arguments?.session === "string"
-          ? ((body as { params?: { arguments?: { session?: string } } }).params?.arguments?.session as string)
+        typeof (body as { params?: { arguments?: { session?: unknown } } }).params?.arguments
+          ?.session === "string"
+          ? ((body as { params?: { arguments?: { session?: string } } }).params?.arguments
+              ?.session as string)
           : undefined;
       const resolvedSess = resolveSessionId({
         headerSession: req.headers["x-workspacemcp-session"],
@@ -725,9 +768,9 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       const hubSecretVal = Array.isArray(hubSecretHeader) ? hubSecretHeader[0] : hubSecretHeader;
       const isHubAuthenticated = Boolean(
         options.hubSecret &&
-          hubSecretVal &&
-          hubSecretVal.length === options.hubSecret.length &&
-          timingSafeEqual(Buffer.from(hubSecretVal, "utf8"), Buffer.from(options.hubSecret, "utf8"))
+        hubSecretVal &&
+        hubSecretVal.length === options.hubSecret.length &&
+        timingSafeEqual(Buffer.from(hubSecretVal, "utf8"), Buffer.from(options.hubSecret, "utf8")),
       );
       if (isHubAuthenticated) {
         const slugHeader = req.headers["x-workspacemcp-project-slug"];
@@ -736,13 +779,15 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       } else if (requireAuth) {
         const allowPrimaryInUrl = (() => {
           try {
-            return vscode.workspace.getConfiguration("workspacemcp").get<boolean>("mcp.allowPrimaryTokenInUrl", true);
+            return vscode.workspace
+              .getConfiguration("workspacemcp")
+              .get<boolean>("mcp.allowPrimaryTokenInUrl", true);
           } catch {
             return true;
           }
         })();
         const headerToken = extractAuthTokenFromHeaders(
-          req.headers as Record<string, string | string[] | undefined>
+          req.headers as Record<string, string | string[] | undefined>,
         );
         const queryMatch = headerToken
           ? undefined
@@ -761,7 +806,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
               error: "AUTHENTICATION_FAILED",
               message:
                 "Authentication required. Re-copy your MCP config or token from the WorkspaceMCP sidebar in VS Code (or re-authorize via OAuth).",
-            })
+            }),
           );
           return;
         }
@@ -770,7 +815,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
           if (lastPrimaryUrlWarningDay !== today) {
             lastPrimaryUrlWarningDay = today;
             log.warn(
-              "Primary token used in URL query parameter. Create a separate per-client URL token from the WorkspaceMCP sidebar."
+              "Primary token used in URL query parameter. Create a separate per-client URL token from the WorkspaceMCP sidebar.",
             );
           }
           options.onPrimaryTokenInUrl?.();
@@ -796,7 +841,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             tokenScope,
             tokenId,
             pathProfile,
-            tokenProfile
+            tokenProfile,
           );
           return;
         }
@@ -806,7 +851,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             jsonrpc: "2.0",
             error: { code: -32000, message: "Method not allowed in stateless mode." },
             id: null,
-          })
+          }),
         );
         return;
       }
@@ -814,13 +859,15 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       const sessionHeader = req.headers["mcp-session-id"];
       const sessionId = Array.isArray(sessionHeader) ? sessionHeader[0] : sessionHeader;
       const isInitialize =
-        body &&
-        typeof body === "object" &&
-        (body as { method?: string }).method === "initialize";
+        body && typeof body === "object" && (body as { method?: string }).method === "initialize";
 
       if (req.method === "POST") {
         if (isInitialize) {
-          log.info(tokenName ? `MCP authentication succeeded (${tokenName})` : "MCP authentication succeeded");
+          log.info(
+            tokenName
+              ? `MCP authentication succeeded (${tokenName})`
+              : "MCP authentication succeeded",
+          );
           const transport = await startSession(body, tokenName);
           await transport.handleRequest(req, res, body);
           return;
@@ -832,7 +879,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             sessionId ? 404 : 400,
             sessionId ? -32004 : -32003,
             sessionId ? "Session not found" : "No session ID provided",
-            body
+            body,
           );
           return;
         }
@@ -860,7 +907,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
                 message: sessionId ? "Session not found" : "No session ID provided",
               },
               id: null,
-            })
+            }),
           );
           return;
         }
@@ -880,7 +927,7 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
             jsonrpc: "2.0",
             error: { code: -32603, message: "Internal server error" },
             id: null,
-          })
+          }),
         );
       }
     }
@@ -897,17 +944,33 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
   log.info(`Port: ${port}`);
 
   const IDLE_SESSION_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-  const sweepTimer = setInterval(() => {
-    const cutoff = Date.now() - IDLE_SESSION_TTL_MS;
-    for (const [sid, entry] of sessions.entries()) {
-      if (entry.inFlightRequests === 0 && entry.lastActivityAt < cutoff) {
-        sessions.delete(sid);
-        void entry.transport.close?.().catch(() => undefined);
-        void entry.server.close().catch(() => undefined);
-      }
+  let sweepTimer: ReturnType<typeof setInterval> | undefined;
+  const maybeStopSweepTimer = (): void => {
+    if (sessions.size === 0 && sweepTimer) {
+      clearInterval(sweepTimer);
+      sweepTimer = undefined;
     }
-  }, 2 * 60 * 1000);
-  sweepTimer.unref?.();
+  };
+  const ensureSweepTimer = (): void => {
+    if (sweepTimer) {
+      return;
+    }
+    sweepTimer = setInterval(
+      () => {
+        const cutoff = Date.now() - IDLE_SESSION_TTL_MS;
+        for (const [sid, entry] of sessions.entries()) {
+          if (entry.inFlightRequests === 0 && entry.lastActivityAt < cutoff) {
+            sessions.delete(sid);
+            void entry.transport.close?.().catch(() => undefined);
+            void entry.server.close().catch(() => undefined);
+          }
+        }
+        maybeStopSweepTimer();
+      },
+      2 * 60 * 1000,
+    );
+    sweepTimer.unref?.();
+  };
 
   return {
     port,
@@ -920,7 +983,10 @@ export async function startMcpHttpServer(options: McpServerOptions): Promise<Mcp
       }));
     },
     async stop() {
-      clearInterval(sweepTimer);
+      if (sweepTimer) {
+        clearInterval(sweepTimer);
+        sweepTimer = undefined;
+      }
       for (const entry of sessions.values()) {
         try {
           await entry.transport.close?.();
@@ -963,10 +1029,9 @@ function sendJsonRpcError(
   status: number,
   code: number,
   message: string,
-  body: unknown
+  body: unknown,
 ): void {
-  const id =
-    body && typeof body === "object" && "id" in body ? (body as { id: unknown }).id : null;
+  const id = body && typeof body === "object" && "id" in body ? (body as { id: unknown }).id : null;
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify({ jsonrpc: "2.0", error: { code, message }, id }));
 }

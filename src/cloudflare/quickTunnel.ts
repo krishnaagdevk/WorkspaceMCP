@@ -2,15 +2,13 @@ import { spawn, type ChildProcess } from "node:child_process";
 import type { Logger } from "../logger.js";
 import type { PublicTunnelHandle } from "../tunnel/types.js";
 
-const TRY_CLOUDFLARE_URL =
-  /https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?/gi;
+const TRY_CLOUDFLARE_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?/gi;
 
 const START_TIMEOUT_MS = 120_000;
 /** Extra delay after connector registration before exposing the public URL. */
 const EDGE_PROPAGATION_MS = 8_000;
 const REGISTERED_CONNECTION_RE = /Registered tunnel connection/i;
-const METRICS_SERVER_RE =
-  /Starting metrics server on ([\d.]+):(\d+)(?:\/metrics)?/i;
+const METRICS_SERVER_RE = /Starting metrics server on ([\d.]+):(\d+)(?:\/metrics)?/i;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -46,7 +44,7 @@ async function metricsReady(host: string, port: number): Promise<boolean> {
 async function waitForTunnelReady(
   host: string,
   port: number,
-  deadlineMs: number
+  deadlineMs: number,
 ): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < deadlineMs) {
@@ -62,7 +60,7 @@ export async function startCloudflareQuickTunnel(
   localPort: number,
   log: Logger,
   cloudflaredPath?: string,
-  onUnexpectedExit?: (reason: string) => void
+  onUnexpectedExit?: (reason: string) => void,
 ): Promise<PublicTunnelHandle> {
   const bin = cloudflaredPath?.trim() || "cloudflared";
   const localUrl = `http://127.0.0.1:${localPort}`;
@@ -78,8 +76,8 @@ export async function startCloudflareQuickTunnel(
       const message = err instanceof Error ? err.message : String(err);
       reject(
         new Error(
-          `Could not start cloudflared: ${message}. Install cloudflared and ensure it is on PATH, or set workspacemcp.cloudflared.path.`
-        )
+          `Could not start cloudflared: ${message}. Install cloudflared and ensure it is on PATH, or set workspacemcp.cloudflared.path.`,
+        ),
       );
       return;
     }
@@ -100,8 +98,8 @@ export async function startCloudflareQuickTunnel(
         killProcess(proc);
         reject(
           new Error(
-            "Timed out waiting for Cloudflare quick tunnel to become ready. Is cloudflared installed?"
-          )
+            "Timed out waiting for Cloudflare quick tunnel to become ready. Is cloudflared installed?",
+          ),
         );
       }
     }, START_TIMEOUT_MS);
@@ -226,8 +224,8 @@ export async function startCloudflareQuickTunnel(
       clearTimeout(timeout);
       reject(
         new Error(
-          `cloudflared not found (${err.message}). Install from Cloudflare docs or set workspacemcp.cloudflared.path.`
-        )
+          `cloudflared not found (${err.message}). Install from Cloudflare docs or set workspacemcp.cloudflared.path.`,
+        ),
       );
     });
 
@@ -235,7 +233,7 @@ export async function startCloudflareQuickTunnel(
       if (settled) {
         if (!stoppedByCaller) {
           onUnexpectedExit?.(
-            `Cloudflare tunnel exited unexpectedly (code=${code ?? "null"}, signal=${signal ?? "null"}).`
+            `Cloudflare tunnel exited unexpectedly (code=${code ?? "null"}, signal=${signal ?? "null"}).`,
           );
         }
         return;
@@ -244,8 +242,8 @@ export async function startCloudflareQuickTunnel(
       clearTimeout(timeout);
       reject(
         new Error(
-          `cloudflared exited before a trycloudflare.com URL was ready (code=${code ?? "null"}, signal=${signal ?? "null"})`
-        )
+          `cloudflared exited before a trycloudflare.com URL was ready (code=${code ?? "null"}, signal=${signal ?? "null"})`,
+        ),
       );
     });
   });

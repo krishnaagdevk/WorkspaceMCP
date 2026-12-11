@@ -6,7 +6,7 @@ import { normalizeRelativePath } from "../security/sensitivePathDetector.js";
 
 export async function resolveCommandCwd(
   workspace: WorkspaceManager,
-  cwdRelative?: string
+  cwdRelative?: string,
 ): Promise<string> {
   if (cwdRelative === undefined || cwdRelative.trim() === "" || cwdRelative.trim() === ".") {
     return workspace.primary.root;
@@ -15,7 +15,10 @@ export async function resolveCommandCwd(
   const resolved = await workspace.resolveAbsolute(normalizeRelativePath(cwdRelative));
   const stat = await fs.stat(resolved.absolutePath).catch(() => undefined);
   if (!stat?.isDirectory()) {
-    throw new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", "cwd must be an existing workspace directory.");
+    throw new WorkspaceMCPError(
+      "OPERATION_NOT_SUPPORTED",
+      "cwd must be an existing workspace directory.",
+    );
   }
   return resolved.absolutePath;
 }
@@ -24,5 +27,5 @@ export function isPathInsideRoot(root: string, target: string): boolean {
   const rootNorm = path.resolve(root);
   const targetNorm = path.resolve(target);
   const rel = path.relative(rootNorm, targetNorm);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel));
 }

@@ -41,10 +41,10 @@ export async function detectProject(workspaceRoot: string): Promise<DetectedProj
   if (await has("pom.xml")) {
     return { kind: "java-maven", packageManager: "maven" };
   }
-  if (await has("build.gradle") || (await has("build.gradle.kts"))) {
+  if ((await has("build.gradle")) || (await has("build.gradle.kts"))) {
     return { kind: "java-gradle", packageManager: "gradle" };
   }
-  if (await has("pyproject.toml") || (await has("pytest.ini")) || (await has("setup.py"))) {
+  if ((await has("pyproject.toml")) || (await has("pytest.ini")) || (await has("setup.py"))) {
     return { kind: "python-pytest", packageManager: "pytest" };
   }
 
@@ -55,7 +55,7 @@ export async function detectProject(workspaceRoot: string): Promise<DetectedProj
     if (await has("yarn.lock")) {
       return { kind: "node-yarn", packageManager: "yarn" };
     }
-    if (await has("bun.lock") || (await has("bun.lockb"))) {
+    if ((await has("bun.lock")) || (await has("bun.lockb"))) {
       return { kind: "node-bun", packageManager: "bun" };
     }
     return { kind: "node-npm", packageManager: "npm" };
@@ -67,7 +67,7 @@ export async function detectProject(workspaceRoot: string): Promise<DetectedProj
 export async function resolveTestCommand(
   workspaceRoot: string,
   explicitCommand?: string,
-  testScript?: string
+  testScript?: string,
 ): Promise<string> {
   if (explicitCommand?.trim()) {
     return explicitCommand.trim();
@@ -76,7 +76,9 @@ export async function resolveTestCommand(
   const project = await detectProject(workspaceRoot);
   const rawScript = testScript?.trim() || "test";
   if (!/^[A-Za-z0-9_.:-]+$/.test(rawScript)) {
-    throw new Error("Invalid test script name: only alphanumeric characters, '_', '.', ':', and '-' are allowed.");
+    throw new Error(
+      "Invalid test script name: only alphanumeric characters, '_', '.', ':', and '-' are allowed.",
+    );
   }
   const script = rawScript;
 
@@ -115,7 +117,7 @@ export interface TestSummary {
 export function buildTargetedTestCommand(
   baseCommand: string,
   kind: ProjectKind,
-  opts: { file?: string; testName?: string }
+  opts: { file?: string; testName?: string },
 ): string {
   const file = opts.file?.trim();
   const testName = opts.testName?.trim();
@@ -123,7 +125,7 @@ export function buildTargetedTestCommand(
     return baseCommand;
   }
   if (kind === "python-pytest") {
-    const target = file && testName ? `${file}::${testName}` : file ?? "";
+    const target = file && testName ? `${file}::${testName}` : (file ?? "");
     const kFlag = !file && testName ? ` -k ${JSON.stringify(testName)}` : "";
     return `${baseCommand}${target ? ` ${target}` : ""}${kFlag}`;
   }
@@ -167,7 +169,9 @@ export function parseTestSummary(stdout: string, stderr: string): TestSummary | 
   }
 
   // cargo test: "test result: ok. 12 passed; 0 failed; 1 ignored"
-  const cargoMatch = combined.match(/test result:.*?(\d+)\s+passed;\s+(\d+)\s+failed;\s+(\d+)\s+ignored/);
+  const cargoMatch = combined.match(
+    /test result:.*?(\d+)\s+passed;\s+(\d+)\s+failed;\s+(\d+)\s+ignored/,
+  );
   if (summary.passed === undefined && cargoMatch) {
     summary.passed = Number(cargoMatch[1]);
     summary.failed = Number(cargoMatch[2]);

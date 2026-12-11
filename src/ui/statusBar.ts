@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 import { PermissionManager } from "../security/permissionManager.js";
 
-export type ConnectionStatus = "connected" | "local" | "connecting" | "reconnecting" | "stopped" | "error";
+export type ConnectionStatus =
+  "connected" | "local" | "connecting" | "reconnecting" | "stopped" | "error";
 
 export class StatusBarController {
   private readonly item: vscode.StatusBarItem;

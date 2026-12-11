@@ -12,7 +12,7 @@ export function formatNgrokLoadError(cause: unknown): string {
 
   if (
     lower.includes("cannot find module '@ngrok/ngrok-") ||
-    lower.includes("cannot find module \"@ngrok/ngrok-")
+    lower.includes('cannot find module "@ngrok/ngrok-')
   ) {
     return (
       "ngrok platform binary for this OS is missing from the extension install. " +

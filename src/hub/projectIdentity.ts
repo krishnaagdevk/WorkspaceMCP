@@ -7,9 +7,7 @@ export interface ProjectIdentityLike {
 }
 
 export type ProjectResolveResult<T extends ProjectIdentityLike> =
-  | { kind: "ok"; project: T }
-  | { kind: "ambiguous"; candidates: T[] }
-  | { kind: "none" };
+  { kind: "ok"; project: T } | { kind: "ambiguous"; candidates: T[] } | { kind: "none" };
 
 /**
  * Sanitize a raw name or override into a lowercase `[a-z0-9-]` slug segment.
@@ -29,7 +27,7 @@ export function sanitizeIdentitySegment(raw: string): string {
  */
 export function normalizeAbsolutePath(
   absolutePath: string,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
 ): string {
   const resolved = path.resolve(absolutePath).replace(/[\\/]+$/, "");
   const posix = resolved.replace(/\\/g, "/");
@@ -43,7 +41,7 @@ export function normalizeAbsolutePath(
 export function makeSlug(
   absolutePath: string,
   override?: string,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
 ): string {
   const trimmed = override?.trim();
   if (trimmed) {
@@ -64,7 +62,7 @@ export function makeSlug(
  */
 export function resolveProjectRef<T extends ProjectIdentityLike>(
   ref: string,
-  projects: readonly T[]
+  projects: readonly T[],
 ): ProjectResolveResult<T> {
   const needle = ref.trim();
   if (!needle) {

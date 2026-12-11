@@ -5,7 +5,12 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import * as vscode from "vscode";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { WorkspaceMCPError, toWorkspaceMCPError, toolErrorFromWorkspaceMCP, toolErrorMessage } from "../core/errors.js";
+import {
+  WorkspaceMCPError,
+  toWorkspaceMCPError,
+  toolErrorFromWorkspaceMCP,
+  toolErrorMessage,
+} from "../core/errors.js";
 import { withDeadline } from "../core/deadline.js";
 import {
   buildBudgetInfo,
@@ -72,7 +77,9 @@ export interface ToolHandlersContext {
   getTokenName?: () => string | undefined;
 }
 
-export async function buildSessionBootstrapPayload(ctx: ToolHandlersContext): Promise<Record<string, unknown>> {
+export async function buildSessionBootstrapPayload(
+  ctx: ToolHandlersContext,
+): Promise<Record<string, unknown>> {
   const root = ctx.workspace.primary.root;
   const project = await detectProject(root).catch(() => ({ kind: "unknown" }));
   const branch = await ctx.services.git.branch().catch(() => "");
@@ -134,7 +141,9 @@ export async function buildSessionBootstrapPayload(ctx: ToolHandlersContext): Pr
   };
 
   if (JSON.stringify(payload).length > 4800) {
-    payload.git.shortStatus = payload.git.shortStatus ? payload.git.shortStatus.slice(0, 200) : null;
+    payload.git.shortStatus = payload.git.shortStatus
+      ? payload.git.shortStatus.slice(0, 200)
+      : null;
     payload.context.decisions = payload.context.decisions.slice(-3);
   }
   return payload;
@@ -155,7 +164,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       runTool(ctx, "start_session", undefined, async () => {
         const payload = await buildSessionBootstrapPayload(ctx);
         return okJson(payload);
-      })
+      }),
   );
 
   server.registerTool(
@@ -190,35 +199,54 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         }
         return okJson({ projects: exposed });
       });
-    }
+    },
   );
 
   server.registerTool(
     "read_file",
     {
       annotations: getToolAnnotations("read_file"),
-      description: "Read a workspace file with line numbers, optional offset/limit, and sha256 caching.",
+      description:
+        "Read a workspace file with line numbers, optional offset/limit, and sha256 caching.",
       inputSchema: {
         path: z.string().describe("Workspace-relative file path"),
-        offset: z.number().int().positive().optional().describe("Optional 1-based start line number"),
-        limit: z.number().int().positive().optional().describe("Optional maximum number of lines to return (default 400)"),
-        if_none_match: z.string().optional().describe("Optional sha256 hash; returns 'Unchanged' if file matches"),
+        offset: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Optional 1-based start line number"),
+        limit: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Optional maximum number of lines to return (default 400)"),
+        if_none_match: z
+          .string()
+          .optional()
+          .describe("Optional sha256 hash; returns 'Unchanged' if file matches"),
         outline: z
           .boolean()
           .optional()
-          .describe("When true, return only symbol outline with line numbers instead of full file contents"),
+          .describe(
+            "When true, return only symbol outline with line numbers instead of full file contents",
+          ),
       },
     },
     async ({ path: filePath, offset, limit, if_none_match, outline }) => {
       return runTool(ctx, "read_file", filePath, async () => {
         const resolved = await ctx.services.security.validateRead(filePath);
         const realRel = await ctx.services.security.resolveRealRelativePath(resolved.displayPath);
-        const classification = ctx.services.security.assertNotHardDenied(resolved.displayPath, realRel);
+        const classification = ctx.services.security.assertNotHardDenied(
+          resolved.displayPath,
+          realRel,
+        );
         if (classification.requiresReadPrompt) {
           const decision = await ctx.permissions.requestReadPermission(
             resolved.displayPath,
             "read_file",
-            realRel
+            realRel,
           );
           if (decision === "deny") {
             throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Access denied by the user.");
@@ -240,7 +268,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         ctx.services.readTracker.recordRead(resolved.displayPath, formatted.sha256);
         return ok(formatted.text);
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -257,7 +285,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
               offset: z.number().int().positive().optional(),
               limit: z.number().int().positive().optional(),
               if_none_match: z.string().optional(),
-            })
+            }),
           )
           .min(1)
           .max(20)
@@ -275,7 +303,13 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       return runTool(ctx, "read_files", `${paths.length} file(s)`, async () => {
         const budget = max_total_chars ?? 32000;
         let used = 0;
-        const results: Array<{ path: string; text?: string; sha256?: string; unchanged?: boolean; error?: string }> = [];
+        const results: Array<{
+          path: string;
+          text?: string;
+          sha256?: string;
+          unchanged?: boolean;
+          error?: string;
+        }> = [];
         const remainingPaths: string[] = [];
 
         for (const entry of paths) {
@@ -287,7 +321,10 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
             const resolved = await security().validateRead(entry.path);
             const classification = security().classify(resolved.displayPath);
             if (classification.requiresReadPrompt) {
-              const decision = await ctx.permissions.requestReadPermission(resolved.displayPath, "read_files");
+              const decision = await ctx.permissions.requestReadPermission(
+                resolved.displayPath,
+                "read_files",
+              );
               if (decision === "deny") {
                 results.push({ path: resolved.displayPath, error: "Access denied by the user." });
                 continue;
@@ -324,12 +361,17 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
             limitChars: budget,
             truncated: remainingPaths.length > 0,
             ...(remainingPaths.length > 0
-              ? { next: { paths: remainingPaths.map((p) => ({ path: p })), max_total_chars: budget } }
+              ? {
+                  next: {
+                    paths: remainingPaths.map((p) => ({ path: p })),
+                    max_total_chars: budget,
+                  },
+                }
               : {}),
           }),
         });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -359,7 +401,9 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           truncated = res.truncated;
         } else {
           for (const fsApi of ctx.workspace.allFilesystems()) {
-            const res = await globWorkspaceFiles(fsApi, pattern, { maxResults: effectiveMaxResults });
+            const res = await globWorkspaceFiles(fsApi, pattern, {
+              maxResults: effectiveMaxResults,
+            });
             results.push(...res.files);
             truncated = truncated || res.truncated;
           }
@@ -368,10 +412,10 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           return ok("No matching files found.");
         }
         return ok(
-          `${results.join("\n")}${truncated ? "\n\n(Results truncated. Narrow your pattern or scope.)" : ""}`
+          `${results.join("\n")}${truncated ? "\n\n(Results truncated. Narrow your pattern or scope.)" : ""}`,
         );
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -389,11 +433,28 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         max_results: z.number().int().positive().optional().describe("Alias of maxResults"),
         context_lines: z.number().int().min(0).max(5).optional().describe("Context lines (0-5)"),
         output_mode: z.enum(["content", "files", "count"]).optional().describe("Output mode"),
-        max_chars: z.number().int().positive().optional().describe("Max output chars (default 8000, cap 64000)"),
+        max_chars: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Max output chars (default 8000, cap 64000)"),
         offset: z.number().int().min(0).optional().describe("Character offset for paging"),
       },
     },
-    async ({ query, path: scopePath, isRegex, caseSensitive, include, maxResults, max_results, context_lines, output_mode, max_chars, offset }) => {
+    async ({
+      query,
+      path: scopePath,
+      isRegex,
+      caseSensitive,
+      include,
+      maxResults,
+      max_results,
+      context_lines,
+      output_mode,
+      max_chars,
+      offset,
+    }) => {
       const effectiveMaxResults = maxResults ?? max_results;
       return runTool(ctx, "search_file", scopePath ?? "(workspace)", async () => {
         let allowSensitive = false;
@@ -427,14 +488,16 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         const matches: Awaited<ReturnType<typeof searchInWorkspace>> = [];
         if (scopePath) {
           const picked = ctx.workspace.pickRootForRelative(scopePath);
-          matches.push(...(await searchInWorkspace(picked.fs, query, picked.relativePath, searchOpts)));
+          matches.push(
+            ...(await searchInWorkspace(picked.fs, query, picked.relativePath, searchOpts)),
+          );
         } else {
           for (const fsApi of ctx.workspace.allFilesystems()) {
             matches.push(
               ...(await searchInWorkspace(fsApi, query, undefined, {
                 ...searchOpts,
                 allowSensitiveTargets: false,
-              }))
+              })),
             );
           }
         }
@@ -459,7 +522,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         const lines = matches.map((m) =>
           m.context && m.context.length > 0
             ? `${m.file}:${m.line}\n${m.context.join("\n")}`
-            : `${m.file}:${m.line}\n${m.text}`
+            : `${m.file}:${m.line}\n${m.text}`,
         );
         const fullText = lines.join("\n\n");
         const limitChars = clampMaxChars(max_chars, DEFAULT_SEARCH_MAX_CHARS);
@@ -472,12 +535,19 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           limitChars,
           truncated: true,
           ...(paged.nextOffset !== undefined
-            ? { next: { query, ...(scopePath ? { path: scopePath } : {}), offset: paged.nextOffset, max_chars: limitChars } }
+            ? {
+                next: {
+                  query,
+                  ...(scopePath ? { path: scopePath } : {}),
+                  offset: paged.nextOffset,
+                  max_chars: limitChars,
+                },
+              }
             : {}),
         });
         return ok(`${paged.text}\n\n${JSON.stringify({ budget: budgetInfo })}`);
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -506,15 +576,18 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         if (isSensitiveDirectoryPath(resolved.displayPath)) {
           const decision = await ctx.permissions.requestReadPermission(
             resolved.displayPath,
-            "list_directory"
+            "list_directory",
           );
           if (decision === "deny") {
-            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Directory listing denied by the user.");
+            throw new WorkspaceMCPError(
+              "USER_PERMISSION_DENIED",
+              "Directory listing denied by the user.",
+            );
           }
         }
         const { entries, truncated } = await resolved.fs.listDirectory(
           resolved.relativePath,
-          max_entries ?? 500
+          max_entries ?? 500,
         );
         return okJson({
           path: resolved.displayPath,
@@ -523,7 +596,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           entries,
         });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -537,7 +610,9 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         create_if_missing: z
           .boolean()
           .optional()
-          .describe("When true and the file does not exist, create it (including parent directories)"),
+          .describe(
+            "When true and the file does not exist, create it (including parent directories)",
+          ),
         include_diagnostics: z
           .boolean()
           .optional()
@@ -545,79 +620,95 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       },
     },
     async ({ path: filePath, content, create_if_missing, include_diagnostics }, extra) => {
-      return runTool(ctx, "write_file", filePath, async () => {
-        security().assertWriteSize(content);
-        const resolved = await security().resolvePath(filePath);
-        const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
-        if (snapshot === undefined) {
-          if (!create_if_missing) {
-            throw new WorkspaceMCPError(
-              "FILE_NOT_FOUND",
-              "File not found. Pass create_if_missing: true or use create_file."
+      return runTool(
+        ctx,
+        "write_file",
+        filePath,
+        async () => {
+          security().assertWriteSize(content);
+          const resolved = await security().resolvePath(filePath);
+          const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
+          if (snapshot === undefined) {
+            if (!create_if_missing) {
+              throw new WorkspaceMCPError(
+                "FILE_NOT_FOUND",
+                "File not found. Pass create_if_missing: true or use create_file.",
+              );
+            }
+            const decision = await ctx.permissions.requestCreatePermission(resolved.displayPath);
+            if (decision === "deny") {
+              throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Create denied by the user.");
+            }
+            const parentDir = parentDirectoryOf(resolved.relativePath);
+            const parentDirsToCreate =
+              parentDir && parentDir !== "."
+                ? await missingDirectoryChain(resolved.fs, parentDir)
+                : [];
+            await resolved.fs.createFileWithParentsAtomic(
+              resolved.relativePath,
+              content,
+              parentDirsToCreate,
             );
+            recordFileChange(ctx, {
+              path: resolved.displayPath,
+              before: null,
+              after: content,
+              tool: "write_file",
+              existed: false,
+              expectedHashAfter: contentSha256(content),
+            });
+            return ok(`Successfully created ${resolved.displayPath}`);
           }
-          const decision = await ctx.permissions.requestCreatePermission(resolved.displayPath);
+          assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
+          const contentHashBefore = contentSha256(snapshot);
+          const decision = await ctx.permissions.requestWritePermission(
+            resolved.displayPath,
+            snapshot,
+            content,
+          );
           if (decision === "deny") {
-            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Create denied by the user.");
+            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Write denied by the user.");
           }
-          const parentDir = parentDirectoryOf(resolved.relativePath);
-          const parentDirsToCreate =
-            parentDir && parentDir !== "." ? await missingDirectoryChain(resolved.fs, parentDir) : [];
-          await resolved.fs.createFileWithParentsAtomic(resolved.relativePath, content, parentDirsToCreate);
+          await resolved.fs.writeFileAtomic(resolved.relativePath, content, {
+            expectedContentHash: contentHashBefore,
+          });
           recordFileChange(ctx, {
             path: resolved.displayPath,
-            before: null,
+            before: snapshot,
             after: content,
             tool: "write_file",
-            existed: false,
+            existed: true,
             expectedHashAfter: contentSha256(content),
           });
-          return ok(`Successfully created ${resolved.displayPath}`);
-        }
-        assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
-        const contentHashBefore = contentSha256(snapshot);
-        const decision = await ctx.permissions.requestWritePermission(
-          resolved.displayPath,
-          snapshot,
-          content
-        );
-        if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Write denied by the user.");
-        }
-        await resolved.fs.writeFileAtomic(resolved.relativePath, content, {
-          expectedContentHash: contentHashBefore,
-        });
-        recordFileChange(ctx, {
-          path: resolved.displayPath,
-          before: snapshot,
-          after: content,
-          tool: "write_file",
-          existed: true,
-          expectedHashAfter: contentSha256(content),
-        });
-        const base = `Successfully wrote ${resolved.displayPath}`;
-        if (include_diagnostics === false) {
-          return ok(base);
-        }
-        const diags = await collectPostEditDiagnostics([
-          {
-            absolutePath: resolved.fs.absolutePathForRelative(resolved.relativePath),
-            displayPath: resolved.displayPath,
-          },
-        ]);
-        return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
-      }, extra);
-    }
+          const base = `Successfully wrote ${resolved.displayPath}`;
+          if (include_diagnostics === false) {
+            return ok(base);
+          }
+          const diags = await collectPostEditDiagnostics([
+            {
+              absolutePath: resolved.fs.absolutePathForRelative(resolved.relativePath),
+              displayPath: resolved.displayPath,
+            },
+          ]);
+          return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
+        },
+        extra,
+      );
+    },
   );
 
   server.registerTool(
     "edit_file",
     {
       annotations: getToolAnnotations("edit_file"),
-      description: "Edit one file by replacing exact old_string blocks (prefer apply_patch for multiple files).",
+      description:
+        "Edit one file by replacing exact old_string blocks (prefer apply_patch for multiple files).",
       inputSchema: {
         path: z.string().describe("Workspace-relative file path"),
-        old_string: z.string().optional().describe("Exact text block to replace (when not using edits[])"),
+        old_string: z
+          .string()
+          .optional()
+          .describe("Exact text block to replace (when not using edits[])"),
         new_string: z.string().optional().describe("Replacement text (when not using edits[])"),
         replace_all: z.boolean().optional().describe("Replace all occurrences (default false)"),
         edits: z
@@ -626,7 +717,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
               old_string: z.string().describe("Exact text block to replace"),
               new_string: z.string().describe("Replacement text"),
               replace_all: z.boolean().optional(),
-            })
+            }),
           )
           .min(1)
           .optional()
@@ -637,151 +728,176 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           .describe("Include VS Code diagnostics for the edited file after editing (default true)"),
       },
     },
-    async ({ path: filePath, old_string, new_string, replace_all, edits, include_diagnostics }, extra) => {
-      return runTool(ctx, "edit_file", filePath, async () => {
-        const editList =
-          edits && edits.length > 0
-            ? edits
-            : old_string !== undefined && new_string !== undefined
-              ? [{ old_string, new_string, replace_all }]
-              : undefined;
-        if (!editList) {
-          throw new WorkspaceMCPError(
-            "INVALID_ARGUMENT",
-            "Provide either (old_string, new_string) or a non-empty edits[] array."
-          );
-        }
+    async (
+      { path: filePath, old_string, new_string, replace_all, edits, include_diagnostics },
+      extra,
+    ) => {
+      return runTool(
+        ctx,
+        "edit_file",
+        filePath,
+        async () => {
+          const editList =
+            edits && edits.length > 0
+              ? edits
+              : old_string !== undefined && new_string !== undefined
+                ? [{ old_string, new_string, replace_all }]
+                : undefined;
+          if (!editList) {
+            throw new WorkspaceMCPError(
+              "INVALID_ARGUMENT",
+              "Provide either (old_string, new_string) or a non-empty edits[] array.",
+            );
+          }
 
-        const resolved = await security().resolvePath(filePath);
-        const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
-        if (snapshot === undefined) {
-          throw new WorkspaceMCPError("FILE_NOT_FOUND", "File not found. Use create_file to create new files.");
-        }
-        assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
+          const resolved = await security().resolvePath(filePath);
+          const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
+          if (snapshot === undefined) {
+            throw new WorkspaceMCPError(
+              "FILE_NOT_FOUND",
+              "File not found. Use create_file to create new files.",
+            );
+          }
+          assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
 
-        let currentContent = snapshot;
-        let totalReplacements = 0;
-        let totalAdditions = 0;
-        let totalRemovals = 0;
-        let anyPrefixesStripped = false;
-        for (const item of editList) {
-          const step = applySurgicalEdit(
+          let currentContent = snapshot;
+          let totalReplacements = 0;
+          let totalAdditions = 0;
+          let totalRemovals = 0;
+          let anyPrefixesStripped = false;
+          for (const item of editList) {
+            const step = applySurgicalEdit(
+              currentContent,
+              item.old_string,
+              item.new_string,
+              item.replace_all ?? false,
+            );
+            currentContent = step.newContent;
+            totalReplacements += step.replacements;
+            totalAdditions += step.additions;
+            totalRemovals += step.removals;
+            if (step.prefixesStripped) {
+              anyPrefixesStripped = true;
+            }
+          }
+          security().assertWriteSize(currentContent);
+
+          const decision = await ctx.permissions.requestWritePermission(
+            resolved.displayPath,
+            snapshot,
             currentContent,
-            item.old_string,
-            item.new_string,
-            item.replace_all ?? false
+            "edit_file",
           );
-          currentContent = step.newContent;
-          totalReplacements += step.replacements;
-          totalAdditions += step.additions;
-          totalRemovals += step.removals;
-          if (step.prefixesStripped) {
-            anyPrefixesStripped = true;
+          if (decision === "deny") {
+            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Edit denied by the user.");
           }
-        }
-        security().assertWriteSize(currentContent);
 
-        const decision = await ctx.permissions.requestWritePermission(
-          resolved.displayPath,
-          snapshot,
-          currentContent,
-          "edit_file"
-        );
-        if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Edit denied by the user.");
-        }
+          const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
+          const writeOrApplyOpen = async (expectedPrev: string, next: string) => {
+            const usedEditor = await applyContentThroughEditorIfOpen(absPath, next, expectedPrev);
+            if (!usedEditor) {
+              await resolved.fs.writeFileAtomic(resolved.relativePath, next, {
+                expectedContentHash: contentSha256(expectedPrev),
+              });
+            }
+          };
 
-        const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
-        const writeOrApplyOpen = async (expectedPrev: string, next: string) => {
-          const usedEditor = await applyContentThroughEditorIfOpen(absPath, next, expectedPrev);
-          if (!usedEditor) {
-            await resolved.fs.writeFileAtomic(resolved.relativePath, next, {
-              expectedContentHash: contentSha256(expectedPrev),
-            });
+          await writeOrApplyOpen(snapshot, currentContent);
+
+          recordFileChange(ctx, {
+            path: resolved.displayPath,
+            before: snapshot,
+            after: currentContent,
+            tool: "edit_file",
+            existed: true,
+            expectedHashAfter: contentSha256(currentContent),
+          });
+          const base = `Edited ${resolved.displayPath} (${totalReplacements} replacement(s), +${totalAdditions}/-${totalRemovals} lines)${
+            anyPrefixesStripped ? " [line-number prefixes stripped]" : ""
+          }`;
+          if (include_diagnostics === false) {
+            return ok(base);
           }
-        };
-
-        await writeOrApplyOpen(snapshot, currentContent);
-
-        recordFileChange(ctx, {
-          path: resolved.displayPath,
-          before: snapshot,
-          after: currentContent,
-          tool: "edit_file",
-          existed: true,
-          expectedHashAfter: contentSha256(currentContent),
-        });
-        const base = `Edited ${resolved.displayPath} (${totalReplacements} replacement(s), +${totalAdditions}/-${totalRemovals} lines)${
-          anyPrefixesStripped ? " [line-number prefixes stripped]" : ""
-        }`;
-        if (include_diagnostics === false) {
-          return ok(base);
-        }
-        const diags = await collectPostEditDiagnostics([
-          {
-            absolutePath: resolved.fs.absolutePathForRelative(resolved.relativePath),
-            displayPath: resolved.displayPath,
-          },
-        ]);
-        return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
-      }, extra);
-    }
+          const diags = await collectPostEditDiagnostics([
+            {
+              absolutePath: resolved.fs.absolutePathForRelative(resolved.relativePath),
+              displayPath: resolved.displayPath,
+            },
+          ]);
+          return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
+        },
+        extra,
+      );
+    },
   );
 
   server.registerTool(
     "insert_lines",
     {
       annotations: getToolAnnotations("insert_lines"),
-      description: "Insert lines after a 0-based line number (0 = top of file) in an existing file.",
+      description:
+        "Insert lines after a 0-based line number (0 = top of file) in an existing file.",
       inputSchema: {
         path: z.string().describe("Workspace-relative file path"),
-        after_line: z.number().int().min(0).describe("0-based line number after which to insert (0 = start)"),
+        after_line: z
+          .number()
+          .int()
+          .min(0)
+          .describe("0-based line number after which to insert (0 = start)"),
         text: z.string().describe("Text to insert"),
         include_diagnostics: z.boolean().optional(),
       },
     },
     async ({ path: filePath, after_line, text, include_diagnostics }, extra) => {
-      return runTool(ctx, "insert_lines", filePath, async () => {
-        const resolved = await security().resolvePath(filePath);
-        const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
-        if (snapshot === undefined) {
-          throw new WorkspaceMCPError("FILE_NOT_FOUND", "File not found.");
-        }
-        assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
-        const { newContent, addedLines } = applyInsertLines(snapshot, after_line, text);
-        security().assertWriteSize(newContent);
-        const decision = await ctx.permissions.requestWritePermission(
-          resolved.displayPath,
-          snapshot,
-          newContent,
-          "insert_lines"
-        );
-        if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Insert denied by the user.");
-        }
-        const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
-        const usedEditor = await applyContentThroughEditorIfOpen(absPath, newContent, snapshot);
-        if (!usedEditor) {
-          await resolved.fs.writeFileAtomic(resolved.relativePath, newContent, {
-            expectedContentHash: contentSha256(snapshot),
+      return runTool(
+        ctx,
+        "insert_lines",
+        filePath,
+        async () => {
+          const resolved = await security().resolvePath(filePath);
+          const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
+          if (snapshot === undefined) {
+            throw new WorkspaceMCPError("FILE_NOT_FOUND", "File not found.");
+          }
+          assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
+          const { newContent, addedLines } = applyInsertLines(snapshot, after_line, text);
+          security().assertWriteSize(newContent);
+          const decision = await ctx.permissions.requestWritePermission(
+            resolved.displayPath,
+            snapshot,
+            newContent,
+            "insert_lines",
+          );
+          if (decision === "deny") {
+            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Insert denied by the user.");
+          }
+          const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
+          const usedEditor = await applyContentThroughEditorIfOpen(absPath, newContent, snapshot);
+          if (!usedEditor) {
+            await resolved.fs.writeFileAtomic(resolved.relativePath, newContent, {
+              expectedContentHash: contentSha256(snapshot),
+            });
+          }
+          recordFileChange(ctx, {
+            path: resolved.displayPath,
+            before: snapshot,
+            after: newContent,
+            tool: "insert_lines",
+            existed: true,
+            expectedHashAfter: contentSha256(newContent),
           });
-        }
-        recordFileChange(ctx, {
-          path: resolved.displayPath,
-          before: snapshot,
-          after: newContent,
-          tool: "insert_lines",
-          existed: true,
-          expectedHashAfter: contentSha256(newContent),
-        });
-        const base = `Inserted ${addedLines} line(s) after line ${after_line} in ${resolved.displayPath}`;
-        if (include_diagnostics === false) {
-          return ok(base);
-        }
-        const diags = await collectPostEditDiagnostics([{ absolutePath: absPath, displayPath: resolved.displayPath }]);
-        return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
-      }, extra);
-    }
+          const base = `Inserted ${addedLines} line(s) after line ${after_line} in ${resolved.displayPath}`;
+          if (include_diagnostics === false) {
+            return ok(base);
+          }
+          const diags = await collectPostEditDiagnostics([
+            { absolutePath: absPath, displayPath: resolved.displayPath },
+          ]);
+          return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
+        },
+        extra,
+      );
+    },
   );
 
   server.registerTool(
@@ -794,58 +910,72 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         start_line: z.number().int().min(1).describe("1-based start line (inclusive)"),
         end_line: z.number().int().min(1).describe("1-based end line (inclusive)"),
         new_text: z.string().describe("Replacement text"),
-        expected_old_text: z.string().optional().describe("Optional exact text expected in the range"),
+        expected_old_text: z
+          .string()
+          .optional()
+          .describe("Optional exact text expected in the range"),
         include_diagnostics: z.boolean().optional(),
       },
     },
-    async ({ path: filePath, start_line, end_line, new_text, expected_old_text, include_diagnostics }, extra) => {
-      return runTool(ctx, "replace_range", filePath, async () => {
-        const resolved = await security().resolvePath(filePath);
-        const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
-        if (snapshot === undefined) {
-          throw new WorkspaceMCPError("FILE_NOT_FOUND", "File not found.");
-        }
-        assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
-        const { newContent, replacedLines, newLines } = applyReplaceRange(
-          snapshot,
-          start_line,
-          end_line,
-          new_text,
-          expected_old_text
-        );
-        security().assertWriteSize(newContent);
-        const decision = await ctx.permissions.requestWritePermission(
-          resolved.displayPath,
-          snapshot,
-          newContent,
-          "replace_range"
-        );
-        if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Replace denied by the user.");
-        }
-        const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
-        const usedEditor = await applyContentThroughEditorIfOpen(absPath, newContent, snapshot);
-        if (!usedEditor) {
-          await resolved.fs.writeFileAtomic(resolved.relativePath, newContent, {
-            expectedContentHash: contentSha256(snapshot),
+    async (
+      { path: filePath, start_line, end_line, new_text, expected_old_text, include_diagnostics },
+      extra,
+    ) => {
+      return runTool(
+        ctx,
+        "replace_range",
+        filePath,
+        async () => {
+          const resolved = await security().resolvePath(filePath);
+          const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
+          if (snapshot === undefined) {
+            throw new WorkspaceMCPError("FILE_NOT_FOUND", "File not found.");
+          }
+          assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
+          const { newContent, replacedLines, newLines } = applyReplaceRange(
+            snapshot,
+            start_line,
+            end_line,
+            new_text,
+            expected_old_text,
+          );
+          security().assertWriteSize(newContent);
+          const decision = await ctx.permissions.requestWritePermission(
+            resolved.displayPath,
+            snapshot,
+            newContent,
+            "replace_range",
+          );
+          if (decision === "deny") {
+            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Replace denied by the user.");
+          }
+          const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
+          const usedEditor = await applyContentThroughEditorIfOpen(absPath, newContent, snapshot);
+          if (!usedEditor) {
+            await resolved.fs.writeFileAtomic(resolved.relativePath, newContent, {
+              expectedContentHash: contentSha256(snapshot),
+            });
+          }
+          recordFileChange(ctx, {
+            path: resolved.displayPath,
+            before: snapshot,
+            after: newContent,
+            tool: "replace_range",
+            existed: true,
+            expectedHashAfter: contentSha256(newContent),
           });
-        }
-        recordFileChange(ctx, {
-          path: resolved.displayPath,
-          before: snapshot,
-          after: newContent,
-          tool: "replace_range",
-          existed: true,
-          expectedHashAfter: contentSha256(newContent),
-        });
-        const base = `Replaced lines ${start_line}-${end_line} (${replacedLines} -> ${newLines} lines) in ${resolved.displayPath}`;
-        if (include_diagnostics === false) {
-          return ok(base);
-        }
-        const diags = await collectPostEditDiagnostics([{ absolutePath: absPath, displayPath: resolved.displayPath }]);
-        return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
-      }, extra);
-    }
+          const base = `Replaced lines ${start_line}-${end_line} (${replacedLines} -> ${newLines} lines) in ${resolved.displayPath}`;
+          if (include_diagnostics === false) {
+            return ok(base);
+          }
+          const diags = await collectPostEditDiagnostics([
+            { absolutePath: absPath, displayPath: resolved.displayPath },
+          ]);
+          return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
+        },
+        extra,
+      );
+    },
   );
 
   server.registerTool(
@@ -861,7 +991,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
               old_string: z.string(),
               new_string: z.string(),
               replace_all: z.boolean().optional(),
-            })
+            }),
           )
           .min(1),
         checks: z
@@ -871,103 +1001,118 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       },
     },
     async ({ path: filePath, edits, checks }, extra) => {
-      return runTool(ctx, "apply_and_verify", filePath, async () => {
-        const resolved = await security().resolvePath(filePath);
-        const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
-        if (snapshot === undefined) {
-          throw new WorkspaceMCPError("FILE_NOT_FOUND", "File not found.");
-        }
-        assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
+      return runTool(
+        ctx,
+        "apply_and_verify",
+        filePath,
+        async () => {
+          const resolved = await security().resolvePath(filePath);
+          const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
+          if (snapshot === undefined) {
+            throw new WorkspaceMCPError("FILE_NOT_FOUND", "File not found.");
+          }
+          assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
 
-        let currentContent = snapshot;
-        let totalReplacements = 0;
-        let totalAdditions = 0;
-        let totalRemovals = 0;
-        for (const item of edits) {
-          const step = applySurgicalEdit(
-            currentContent,
-            item.old_string,
-            item.new_string,
-            item.replace_all ?? false
-          );
-          currentContent = step.newContent;
-          totalReplacements += step.replacements;
-          totalAdditions += step.additions;
-          totalRemovals += step.removals;
-        }
-        security().assertWriteSize(currentContent);
-
-        const decision = await ctx.permissions.requestWritePermission(
-          resolved.displayPath,
-          snapshot,
-          currentContent,
-          "apply_and_verify"
-        );
-        if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Edit denied by the user.");
-        }
-
-        const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
-        const usedEditor = await applyContentThroughEditorIfOpen(absPath, currentContent, snapshot);
-        if (!usedEditor) {
-          await resolved.fs.writeFileAtomic(resolved.relativePath, currentContent, {
-            expectedContentHash: contentSha256(snapshot),
-          });
-        }
-        recordFileChange(ctx, {
-          path: resolved.displayPath,
-          before: snapshot,
-          after: currentContent,
-          tool: "apply_and_verify",
-          existed: true,
-          expectedHashAfter: contentSha256(currentContent),
-        });
-
-        const diags = await collectPostEditDiagnostics([{ absolutePath: absPath, displayPath: resolved.displayPath }]);
-        const limits = ctx.services.executionLimits;
-        const cfg = vscode.workspace.getConfiguration("workspacemcp");
-        const effectiveShell =
-          process.platform === "win32"
-            ? cfg.get<string>("execution.defaultShell", "cmd")
-            : undefined;
-        const verifyRes = await executeChecks({
-          root: ctx.workspace.primary.root,
-          cwd: ctx.workspace.primary.root,
-          which: checks ?? ["typecheck", "test"],
-          beforeRun: async (selected) => {
-            const decision = await ctx.permissions.authorizeCheckScripts(
-              ctx.workspace.primary.root,
-              ctx.workspace.primary.root,
-              selected,
-              "apply_and_verify"
+          let currentContent = snapshot;
+          let totalReplacements = 0;
+          let totalAdditions = 0;
+          let totalRemovals = 0;
+          for (const item of edits) {
+            const step = applySurgicalEdit(
+              currentContent,
+              item.old_string,
+              item.new_string,
+              item.replace_all ?? false,
             );
-            if (decision === "deny") {
-              throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Verification script execution denied by the user.");
-            }
-          },
-          runner: (cmd, runCwd, stageTimeout) =>
-            runShellCommand({
-              command: cmd,
-              cwd: runCwd,
-              timeoutMs: stageTimeout,
-              shell: effectiveShell,
-              limits,
-              signal: extra?.signal,
-            }),
-        });
-        if (verifyRes.status === "passed" || verifyRes.status === "failed") {
-          ctx.services.context.recordCheckResult(verifyRes.status === "passed");
-        }
-        return okJson({
-          edited: resolved.displayPath,
-          replacements: totalReplacements,
-          additions: totalAdditions,
-          removals: totalRemovals,
-          diagnostics: formatPostEditDiagnostics(diags),
-          verification: verifyRes,
-        });
-      }, extra);
-    }
+            currentContent = step.newContent;
+            totalReplacements += step.replacements;
+            totalAdditions += step.additions;
+            totalRemovals += step.removals;
+          }
+          security().assertWriteSize(currentContent);
+
+          const decision = await ctx.permissions.requestWritePermission(
+            resolved.displayPath,
+            snapshot,
+            currentContent,
+            "apply_and_verify",
+          );
+          if (decision === "deny") {
+            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Edit denied by the user.");
+          }
+
+          const absPath = resolved.fs.absolutePathForRelative(resolved.relativePath);
+          const usedEditor = await applyContentThroughEditorIfOpen(
+            absPath,
+            currentContent,
+            snapshot,
+          );
+          if (!usedEditor) {
+            await resolved.fs.writeFileAtomic(resolved.relativePath, currentContent, {
+              expectedContentHash: contentSha256(snapshot),
+            });
+          }
+          recordFileChange(ctx, {
+            path: resolved.displayPath,
+            before: snapshot,
+            after: currentContent,
+            tool: "apply_and_verify",
+            existed: true,
+            expectedHashAfter: contentSha256(currentContent),
+          });
+
+          const diags = await collectPostEditDiagnostics([
+            { absolutePath: absPath, displayPath: resolved.displayPath },
+          ]);
+          const limits = ctx.services.executionLimits;
+          const cfg = vscode.workspace.getConfiguration("workspacemcp");
+          const effectiveShell =
+            process.platform === "win32"
+              ? cfg.get<string>("execution.defaultShell", "cmd")
+              : undefined;
+          const verifyRes = await executeChecks({
+            root: ctx.workspace.primary.root,
+            cwd: ctx.workspace.primary.root,
+            which: checks ?? ["typecheck", "test"],
+            beforeRun: async (selected) => {
+              const decision = await ctx.permissions.authorizeCheckScripts(
+                ctx.workspace.primary.root,
+                ctx.workspace.primary.root,
+                selected,
+                "apply_and_verify",
+              );
+              if (decision === "deny") {
+                throw new WorkspaceMCPError(
+                  "USER_PERMISSION_DENIED",
+                  "Verification script execution denied by the user.",
+                );
+              }
+            },
+            runner: (cmd, runCwd, stageTimeout) =>
+              runShellCommand({
+                command: cmd,
+                cwd: runCwd,
+                timeoutMs: stageTimeout,
+                shell: effectiveShell,
+                limits,
+                signal: extra?.signal,
+              }),
+          });
+          if (verifyRes.status === "passed" || verifyRes.status === "failed") {
+            ctx.services.context.recordCheckResult(verifyRes.status === "passed");
+          }
+          return okJson({
+            edited: resolved.displayPath,
+            replacements: totalReplacements,
+            additions: totalAdditions,
+            removals: totalRemovals,
+            diagnostics: formatPostEditDiagnostics(diags),
+            verification: verifyRes,
+          });
+        },
+        extra,
+      );
+    },
   );
 
   server.registerTool(
@@ -982,429 +1127,468 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       },
     },
     async ({ patch_text, dry_run, include_diagnostics }, extra) => {
-      return runTool(ctx, "apply_patch", "(patch)", async () => {
-        const ops = parseBeginPatch(patch_text);
-        if (ops.length === 0) {
-          return ok("Patch contained no operations.");
-        }
-
-        // Phase 1: Validate all paths, reject duplicates, compute new contents
-        const seenTargets = new Set<string>();
-        const warnings: string[] = [];
-        const dryOperations: Array<{
-          path: string;
-          action: "edit" | "create" | "delete" | "move";
-          added: number;
-          removed: number;
-          sensitive: boolean;
-          move_to?: string;
-        }> = [];
-        const planned: Array<
-          | {
-              kind: "update";
-              displayPath: string;
-              resolved: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
-              moveToResolved?: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
-              snapshot: string;
-              newContent: string;
-              hash: string;
-              sensitive: boolean;
-            }
-          | {
-              kind: "add";
-              displayPath: string;
-              resolved: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
-              content: string;
-              sensitive: boolean;
-            }
-          | {
-              kind: "delete";
-              displayPath: string;
-              resolved: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
-              snapshot: string;
-              hash: string;
-              sensitive: boolean;
-            }
-        > = [];
-
-        const registerTarget = (targetPath: string) => {
-          const key = targetPath.toLowerCase();
-          if (seenTargets.has(key)) {
-            throw new WorkspaceMCPError("INVALID_ARGUMENT", `Duplicate patch target: ${targetPath}`);
+      return runTool(
+        ctx,
+        "apply_patch",
+        "(patch)",
+        async () => {
+          const ops = parseBeginPatch(patch_text);
+          if (ops.length === 0) {
+            return ok("Patch contained no operations.");
           }
-          seenTargets.add(key);
-        };
 
-        for (const op of ops) {
-          if (op.type === "update") {
-            const resolved = await security().resolvePath(op.path);
-            registerTarget(resolved.displayPath);
-            const sensitive = isSensitivePath(resolved.displayPath);
-            if (sensitive) {
-              warnings.push(`Sensitive file: ${resolved.displayPath}`);
-            }
-            const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
-            if (snapshot === undefined) {
-              throw new WorkspaceMCPError("FILE_NOT_FOUND", `Patch target not found: ${op.path}`);
-            }
-            assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
-            const newContent = applyPatchHunks(snapshot, op.hunks);
-            security().assertWriteSize(newContent);
-
-            let moveToResolved: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>> | undefined;
-            let moveSensitive = false;
-            if (op.moveTo) {
-              const candidate = await security().resolvePath(op.moveTo);
-              if (candidate.displayPath !== resolved.displayPath) {
-                registerTarget(candidate.displayPath);
-                security().assertNotProtected(op.path, "delete");
-                security().assertNotProtected(op.moveTo, "write");
-                if (await candidate.fs.fileExists(candidate.relativePath)) {
-                  throw new WorkspaceMCPError(
-                    "FILE_ALREADY_EXISTS",
-                    `Patch move target already exists: ${op.moveTo}`
-                  );
-                }
-                moveToResolved = candidate;
-                moveSensitive = isSensitivePath(candidate.displayPath);
-                if (moveSensitive) {
-                  warnings.push(`Sensitive move target: ${candidate.displayPath}`);
-                }
+          // Phase 1: Validate all paths, reject duplicates, compute new contents
+          const seenTargets = new Set<string>();
+          const warnings: string[] = [];
+          const dryOperations: Array<{
+            path: string;
+            action: "edit" | "create" | "delete" | "move";
+            added: number;
+            removed: number;
+            sensitive: boolean;
+            move_to?: string;
+          }> = [];
+          const planned: Array<
+            | {
+                kind: "update";
+                displayPath: string;
+                resolved: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
+                moveToResolved?: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
+                snapshot: string;
+                newContent: string;
+                hash: string;
+                sensitive: boolean;
               }
-            }
+            | {
+                kind: "add";
+                displayPath: string;
+                resolved: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
+                content: string;
+                sensitive: boolean;
+              }
+            | {
+                kind: "delete";
+                displayPath: string;
+                resolved: Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>>;
+                snapshot: string;
+                hash: string;
+                sensitive: boolean;
+              }
+          > = [];
 
-            const oldLines = snapshot.split(/\r?\n/).length;
-            const newLines = newContent.split(/\r?\n/).length;
-            dryOperations.push({
-              path: resolved.displayPath,
-              action: moveToResolved ? "move" : "edit",
-              added: Math.max(0, newLines - oldLines),
-              removed: Math.max(0, oldLines - newLines),
-              sensitive: sensitive || moveSensitive,
-              ...(moveToResolved ? { move_to: moveToResolved.displayPath } : {}),
-            });
-            planned.push({
-              kind: "update",
-              displayPath: resolved.displayPath,
-              resolved,
-              moveToResolved,
-              snapshot,
-              newContent,
-              hash: contentSha256(snapshot),
-              sensitive: sensitive || moveSensitive,
-            });
-          } else if (op.type === "add") {
-            security().assertWriteSize(op.content);
-            const resolved = await security().resolvePath(op.path);
-            registerTarget(resolved.displayPath);
-            const sensitive = isSensitivePath(resolved.displayPath);
-            if (sensitive) {
-              warnings.push(`Sensitive file creation: ${resolved.displayPath}`);
-            }
-            if (await resolved.fs.fileExists(resolved.relativePath)) {
-              throw new WorkspaceMCPError("FILE_ALREADY_EXISTS", `File already exists: ${op.path}`);
-            }
-            dryOperations.push({
-              path: resolved.displayPath,
-              action: "create",
-              added: op.content.split(/\r?\n/).length,
-              removed: 0,
-              sensitive,
-            });
-            planned.push({
-              kind: "add",
-              displayPath: resolved.displayPath,
-              resolved,
-              content: op.content,
-              sensitive,
-            });
-          } else if (op.type === "delete") {
-            security().assertNotProtected(op.path, "delete");
-            const resolved = await security().resolvePath(op.path);
-            registerTarget(resolved.displayPath);
-            const sensitive = isSensitivePath(resolved.displayPath);
-            warnings.push(`Deletes file: ${resolved.displayPath}`);
-            const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
-            if (snapshot === undefined) {
-              throw new WorkspaceMCPError("FILE_NOT_FOUND", `Delete target not found: ${op.path}`);
-            }
-            dryOperations.push({
-              path: resolved.displayPath,
-              action: "delete",
-              added: 0,
-              removed: snapshot.split(/\r?\n/).length,
-              sensitive,
-            });
-            planned.push({
-              kind: "delete",
-              displayPath: resolved.displayPath,
-              resolved,
-              snapshot,
-              hash: contentSha256(snapshot),
-              sensitive,
-            });
-          }
-        }
-
-        if (dry_run) {
-          return okJson({ dry_run: true, operations: dryOperations, warnings });
-        }
-
-        // Single one-glance summary approval for the whole patch
-        const patchDecision = await ctx.permissions.requestPatchBatchPermission(
-          planned.map((item) => ({
-            path: item.displayPath,
-            action:
-              item.kind === "add"
-                ? "create"
-                : item.kind === "delete"
-                  ? "delete"
-                  : item.moveToResolved
-                    ? "move"
-                    : "edit",
-            sensitive: item.sensitive,
-            currentContent: item.kind === "add" ? "" : item.snapshot,
-            newContent: item.kind === "delete" ? "" : item.kind === "add" ? item.content : item.newContent,
-          })),
-          contentSha256(patch_text)
-        );
-        if (patchDecision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Multi-file patch denied by the user.");
-        }
-
-        // Re-verify all hashes immediately before the first write
-        for (const item of planned) {
-          if (item.kind === "update" || item.kind === "delete") {
-            const current = await item.resolved.fs.readFileIfExists(item.resolved.relativePath);
-            if (current === undefined) {
-              throw new WorkspaceMCPError("FILE_NOT_FOUND", `Patch target disappeared before write: ${item.displayPath}`);
-            }
-            if (contentSha256(current) !== item.hash) {
+          const registerTarget = (targetPath: string) => {
+            const key = targetPath.toLowerCase();
+            if (seenTargets.has(key)) {
               throw new WorkspaceMCPError(
-                "FILE_CHANGED_DURING_APPROVAL",
-                `File changed during approval: ${item.displayPath}`
+                "INVALID_ARGUMENT",
+                `Duplicate patch target: ${targetPath}`,
               );
             }
-            if (item.kind === "update" && item.moveToResolved) {
-              if (await item.moveToResolved.fs.fileExists(item.moveToResolved.relativePath)) {
+            seenTargets.add(key);
+          };
+
+          for (const op of ops) {
+            if (op.type === "update") {
+              const resolved = await security().resolvePath(op.path);
+              registerTarget(resolved.displayPath);
+              const sensitive = isSensitivePath(resolved.displayPath);
+              if (sensitive) {
+                warnings.push(`Sensitive file: ${resolved.displayPath}`);
+              }
+              const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
+              if (snapshot === undefined) {
+                throw new WorkspaceMCPError("FILE_NOT_FOUND", `Patch target not found: ${op.path}`);
+              }
+              assertFileReadIfRequired(ctx, resolved.displayPath, snapshot);
+              const newContent = applyPatchHunks(snapshot, op.hunks);
+              security().assertWriteSize(newContent);
+
+              let moveToResolved:
+                Awaited<ReturnType<ReturnType<typeof security>["resolvePath"]>> | undefined;
+              let moveSensitive = false;
+              if (op.moveTo) {
+                const candidate = await security().resolvePath(op.moveTo);
+                if (candidate.displayPath !== resolved.displayPath) {
+                  registerTarget(candidate.displayPath);
+                  security().assertNotProtected(op.path, "delete");
+                  security().assertNotProtected(op.moveTo, "write");
+                  if (await candidate.fs.fileExists(candidate.relativePath)) {
+                    throw new WorkspaceMCPError(
+                      "FILE_ALREADY_EXISTS",
+                      `Patch move target already exists: ${op.moveTo}`,
+                    );
+                  }
+                  moveToResolved = candidate;
+                  moveSensitive = isSensitivePath(candidate.displayPath);
+                  if (moveSensitive) {
+                    warnings.push(`Sensitive move target: ${candidate.displayPath}`);
+                  }
+                }
+              }
+
+              const oldLines = snapshot.split(/\r?\n/).length;
+              const newLines = newContent.split(/\r?\n/).length;
+              dryOperations.push({
+                path: resolved.displayPath,
+                action: moveToResolved ? "move" : "edit",
+                added: Math.max(0, newLines - oldLines),
+                removed: Math.max(0, oldLines - newLines),
+                sensitive: sensitive || moveSensitive,
+                ...(moveToResolved ? { move_to: moveToResolved.displayPath } : {}),
+              });
+              planned.push({
+                kind: "update",
+                displayPath: resolved.displayPath,
+                resolved,
+                moveToResolved,
+                snapshot,
+                newContent,
+                hash: contentSha256(snapshot),
+                sensitive: sensitive || moveSensitive,
+              });
+            } else if (op.type === "add") {
+              security().assertWriteSize(op.content);
+              const resolved = await security().resolvePath(op.path);
+              registerTarget(resolved.displayPath);
+              const sensitive = isSensitivePath(resolved.displayPath);
+              if (sensitive) {
+                warnings.push(`Sensitive file creation: ${resolved.displayPath}`);
+              }
+              if (await resolved.fs.fileExists(resolved.relativePath)) {
                 throw new WorkspaceMCPError(
                   "FILE_ALREADY_EXISTS",
-                  `Patch move target appeared during approval: ${item.moveToResolved.displayPath}`
+                  `File already exists: ${op.path}`,
+                );
+              }
+              dryOperations.push({
+                path: resolved.displayPath,
+                action: "create",
+                added: op.content.split(/\r?\n/).length,
+                removed: 0,
+                sensitive,
+              });
+              planned.push({
+                kind: "add",
+                displayPath: resolved.displayPath,
+                resolved,
+                content: op.content,
+                sensitive,
+              });
+            } else if (op.type === "delete") {
+              security().assertNotProtected(op.path, "delete");
+              const resolved = await security().resolvePath(op.path);
+              registerTarget(resolved.displayPath);
+              const sensitive = isSensitivePath(resolved.displayPath);
+              warnings.push(`Deletes file: ${resolved.displayPath}`);
+              const snapshot = await resolved.fs.readFileIfExists(resolved.relativePath);
+              if (snapshot === undefined) {
+                throw new WorkspaceMCPError(
+                  "FILE_NOT_FOUND",
+                  `Delete target not found: ${op.path}`,
+                );
+              }
+              dryOperations.push({
+                path: resolved.displayPath,
+                action: "delete",
+                added: 0,
+                removed: snapshot.split(/\r?\n/).length,
+                sensitive,
+              });
+              planned.push({
+                kind: "delete",
+                displayPath: resolved.displayPath,
+                resolved,
+                snapshot,
+                hash: contentSha256(snapshot),
+                sensitive,
+              });
+            }
+          }
+
+          if (dry_run) {
+            return okJson({ dry_run: true, operations: dryOperations, warnings });
+          }
+
+          // Single one-glance summary approval for the whole patch
+          const patchDecision = await ctx.permissions.requestPatchBatchPermission(
+            planned.map((item) => ({
+              path: item.displayPath,
+              action:
+                item.kind === "add"
+                  ? "create"
+                  : item.kind === "delete"
+                    ? "delete"
+                    : item.moveToResolved
+                      ? "move"
+                      : "edit",
+              sensitive: item.sensitive,
+              currentContent: item.kind === "add" ? "" : item.snapshot,
+              newContent:
+                item.kind === "delete" ? "" : item.kind === "add" ? item.content : item.newContent,
+            })),
+            contentSha256(patch_text),
+          );
+          if (patchDecision === "deny") {
+            throw new WorkspaceMCPError(
+              "USER_PERMISSION_DENIED",
+              "Multi-file patch denied by the user.",
+            );
+          }
+
+          // Re-verify all hashes immediately before the first write
+          for (const item of planned) {
+            if (item.kind === "update" || item.kind === "delete") {
+              const current = await item.resolved.fs.readFileIfExists(item.resolved.relativePath);
+              if (current === undefined) {
+                throw new WorkspaceMCPError(
+                  "FILE_NOT_FOUND",
+                  `Patch target disappeared before write: ${item.displayPath}`,
+                );
+              }
+              if (contentSha256(current) !== item.hash) {
+                throw new WorkspaceMCPError(
+                  "FILE_CHANGED_DURING_APPROVAL",
+                  `File changed during approval: ${item.displayPath}`,
+                );
+              }
+              if (item.kind === "update" && item.moveToResolved) {
+                if (await item.moveToResolved.fs.fileExists(item.moveToResolved.relativePath)) {
+                  throw new WorkspaceMCPError(
+                    "FILE_ALREADY_EXISTS",
+                    `Patch move target appeared during approval: ${item.moveToResolved.displayPath}`,
+                  );
+                }
+              }
+            } else if (item.kind === "add") {
+              if (await item.resolved.fs.fileExists(item.resolved.relativePath)) {
+                throw new WorkspaceMCPError(
+                  "FILE_ALREADY_EXISTS",
+                  `Patch add target appeared during approval: ${item.displayPath}`,
                 );
               }
             }
-          } else if (item.kind === "add") {
-            if (await item.resolved.fs.fileExists(item.resolved.relativePath)) {
-              throw new WorkspaceMCPError(
-                "FILE_ALREADY_EXISTS",
-                `Patch add target appeared during approval: ${item.displayPath}`
-              );
-            }
           }
-        }
 
-        // Phase 2: Apply planned operations (rollback already-applied ops if a later step fails)
-        const summary: string[] = [];
-        const batchId = randomUUID();
-        const batchSnapshots: EditSnapshot[] = [];
-        try {
-          for (const item of planned) {
-            if (item.kind === "update") {
-              if (item.moveToResolved) {
-                const parentDir = parentDirectoryOf(item.moveToResolved.relativePath);
-                const parents =
-                  parentDir && parentDir !== "."
-                    ? await missingDirectoryChain(item.moveToResolved.fs, parentDir)
-                    : [];
-                await item.moveToResolved.fs.createFileWithParentsAtomic(
-                  item.moveToResolved.relativePath,
-                  item.newContent,
-                  parents
-                );
-                await item.resolved.fs.deleteFile(item.resolved.relativePath);
-                const now = Date.now();
-                batchSnapshots.push(
-                  {
+          // Phase 2: Apply planned operations (rollback already-applied ops if a later step fails)
+          const summary: string[] = [];
+          const batchId = randomUUID();
+          const batchSnapshots: EditSnapshot[] = [];
+          try {
+            for (const item of planned) {
+              if (item.kind === "update") {
+                if (item.moveToResolved) {
+                  const parentDir = parentDirectoryOf(item.moveToResolved.relativePath);
+                  const parents =
+                    parentDir && parentDir !== "."
+                      ? await missingDirectoryChain(item.moveToResolved.fs, parentDir)
+                      : [];
+                  await item.moveToResolved.fs.createFileWithParentsAtomic(
+                    item.moveToResolved.relativePath,
+                    item.newContent,
+                    parents,
+                  );
+                  await item.resolved.fs.deleteFile(item.resolved.relativePath);
+                  const now = Date.now();
+                  batchSnapshots.push(
+                    {
+                      path: item.displayPath,
+                      previousContent: item.snapshot,
+                      existed: true,
+                      tool: "apply_patch",
+                      timestamp: now,
+                      batchId,
+                    },
+                    {
+                      path: item.moveToResolved.displayPath,
+                      previousContent: null,
+                      expectedHashAfter: contentSha256(item.newContent),
+                      existed: false,
+                      tool: "apply_patch",
+                      timestamp: now,
+                      batchId,
+                    },
+                  );
+                  summary.push(`R ${item.displayPath} -> ${item.moveToResolved.displayPath}`);
+                } else {
+                  await item.resolved.fs.writeFileAtomic(
+                    item.resolved.relativePath,
+                    item.newContent,
+                    {
+                      expectedContentHash: item.hash,
+                    },
+                  );
+                  batchSnapshots.push({
                     path: item.displayPath,
                     previousContent: item.snapshot,
+                    expectedHashAfter: contentSha256(item.newContent),
                     existed: true,
                     tool: "apply_patch",
-                    timestamp: now,
+                    timestamp: Date.now(),
                     batchId,
-                  },
-                  {
-                    path: item.moveToResolved.displayPath,
-                    previousContent: null,
-                    expectedHashAfter: contentSha256(item.newContent),
-                    existed: false,
-                    tool: "apply_patch",
-                    timestamp: now,
-                    batchId,
-                  }
+                  });
+                  summary.push(`M ${item.displayPath}`);
+                }
+              } else if (item.kind === "add") {
+                const parentDir = parentDirectoryOf(item.resolved.relativePath);
+                const parents =
+                  parentDir && parentDir !== "."
+                    ? await missingDirectoryChain(item.resolved.fs, parentDir)
+                    : [];
+                await item.resolved.fs.createFileWithParentsAtomic(
+                  item.resolved.relativePath,
+                  item.content,
+                  parents,
                 );
-                summary.push(`R ${item.displayPath} -> ${item.moveToResolved.displayPath}`);
-              } else {
-                await item.resolved.fs.writeFileAtomic(item.resolved.relativePath, item.newContent, {
-                  expectedContentHash: item.hash,
+                batchSnapshots.push({
+                  path: item.displayPath,
+                  previousContent: null,
+                  expectedHashAfter: contentSha256(item.content),
+                  existed: false,
+                  tool: "apply_patch",
+                  timestamp: Date.now(),
+                  batchId,
                 });
+                summary.push(`A ${item.displayPath}`);
+              } else if (item.kind === "delete") {
+                await item.resolved.fs.deleteFile(item.resolved.relativePath);
                 batchSnapshots.push({
                   path: item.displayPath,
                   previousContent: item.snapshot,
-                  expectedHashAfter: contentSha256(item.newContent),
                   existed: true,
                   tool: "apply_patch",
                   timestamp: Date.now(),
                   batchId,
                 });
-                summary.push(`M ${item.displayPath}`);
+                summary.push(`D ${item.displayPath}`);
               }
-            } else if (item.kind === "add") {
-              const parentDir = parentDirectoryOf(item.resolved.relativePath);
-              const parents =
-                parentDir && parentDir !== "." ? await missingDirectoryChain(item.resolved.fs, parentDir) : [];
-              await item.resolved.fs.createFileWithParentsAtomic(
-                item.resolved.relativePath,
-                item.content,
-                parents
-              );
-              batchSnapshots.push({
-                path: item.displayPath,
-                previousContent: null,
-                expectedHashAfter: contentSha256(item.content),
-                existed: false,
-                tool: "apply_patch",
-                timestamp: Date.now(),
-                batchId,
-              });
-              summary.push(`A ${item.displayPath}`);
-            } else if (item.kind === "delete") {
-              await item.resolved.fs.deleteFile(item.resolved.relativePath);
-              batchSnapshots.push({
-                path: item.displayPath,
-                previousContent: item.snapshot,
-                existed: true,
-                tool: "apply_patch",
-                timestamp: Date.now(),
-                batchId,
-              });
-              summary.push(`D ${item.displayPath}`);
             }
-          }
-        } catch (err) {
-          if (batchSnapshots.length > 0) {
-            try {
-              await revertEditBatch(security(), [...batchSnapshots].reverse());
-            } catch (rollbackErr) {
-              const affected = [...new Set(batchSnapshots.map((s) => s.path))];
-              throw new WorkspaceMCPError(
-                "PARTIAL_APPLY",
-                `Patch failed (${err instanceof Error ? err.message : String(err)}) and rollback failed (${rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr)}). Files possibly modified: ${affected.join(", ")}`
-              );
+          } catch (err) {
+            if (batchSnapshots.length > 0) {
+              try {
+                await revertEditBatch(security(), [...batchSnapshots].reverse());
+              } catch (rollbackErr) {
+                const affected = [...new Set(batchSnapshots.map((s) => s.path))];
+                throw new WorkspaceMCPError(
+                  "PARTIAL_APPLY",
+                  `Patch failed (${err instanceof Error ? err.message : String(err)}) and rollback failed (${rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr)}). Files possibly modified: ${affected.join(", ")}`,
+                );
+              }
             }
+            throw err;
           }
-          throw err;
-        }
-        editHistory.recordBatch(batchSnapshots);
+          editHistory.recordBatch(batchSnapshots);
 
-        const clientLabel = ctx.getClientLabel();
-        const historyEnabled = vscode.workspace
-          .getConfiguration("workspacemcp")
-          .get<boolean>("history.enabled", true);
-        for (const item of planned) {
-          const targetPath =
-            item.kind === "update" && item.moveToResolved ? item.moveToResolved.displayPath : item.displayPath;
-          ctx.services.context.recordFileTouch(targetPath, "apply_patch", clientLabel);
-          if (historyEnabled) {
-            if (item.kind === "update" && item.moveToResolved) {
-              ctx.services.fileHistory?.recordChange({
-                path: item.displayPath,
-                before: item.snapshot,
-                after: "",
-                tool: "apply_patch",
-                client: clientLabel,
-                batchId,
-              });
-              ctx.services.fileHistory?.recordChange({
-                path: item.moveToResolved.displayPath,
-                before: "",
-                after: item.newContent,
-                tool: "apply_patch",
-                client: clientLabel,
-                batchId,
-              });
-            } else if (item.kind === "update") {
-              ctx.services.fileHistory?.recordChange({
-                path: item.displayPath,
-                before: item.snapshot,
-                after: item.newContent,
-                tool: "apply_patch",
-                client: clientLabel,
-                batchId,
-              });
-            } else if (item.kind === "add") {
-              ctx.services.fileHistory?.recordChange({
-                path: item.displayPath,
-                before: "",
-                after: item.content,
-                tool: "apply_patch",
-                client: clientLabel,
-                batchId,
-              });
-            } else if (item.kind === "delete") {
-              ctx.services.fileHistory?.recordChange({
-                path: item.displayPath,
-                before: item.snapshot,
-                after: "",
-                tool: "apply_patch",
-                client: clientLabel,
-                batchId,
-              });
+          const clientLabel = ctx.getClientLabel();
+          const historyEnabled = vscode.workspace
+            .getConfiguration("workspacemcp")
+            .get<boolean>("history.enabled", true);
+          for (const item of planned) {
+            const targetPath =
+              item.kind === "update" && item.moveToResolved
+                ? item.moveToResolved.displayPath
+                : item.displayPath;
+            ctx.services.context.recordFileTouch(targetPath, "apply_patch", clientLabel);
+            if (historyEnabled) {
+              if (item.kind === "update" && item.moveToResolved) {
+                ctx.services.fileHistory?.recordChange({
+                  path: item.displayPath,
+                  before: item.snapshot,
+                  after: "",
+                  tool: "apply_patch",
+                  client: clientLabel,
+                  batchId,
+                });
+                ctx.services.fileHistory?.recordChange({
+                  path: item.moveToResolved.displayPath,
+                  before: "",
+                  after: item.newContent,
+                  tool: "apply_patch",
+                  client: clientLabel,
+                  batchId,
+                });
+              } else if (item.kind === "update") {
+                ctx.services.fileHistory?.recordChange({
+                  path: item.displayPath,
+                  before: item.snapshot,
+                  after: item.newContent,
+                  tool: "apply_patch",
+                  client: clientLabel,
+                  batchId,
+                });
+              } else if (item.kind === "add") {
+                ctx.services.fileHistory?.recordChange({
+                  path: item.displayPath,
+                  before: "",
+                  after: item.content,
+                  tool: "apply_patch",
+                  client: clientLabel,
+                  batchId,
+                });
+              } else if (item.kind === "delete") {
+                ctx.services.fileHistory?.recordChange({
+                  path: item.displayPath,
+                  before: item.snapshot,
+                  after: "",
+                  tool: "apply_patch",
+                  client: clientLabel,
+                  batchId,
+                });
+              }
             }
           }
-        }
-        const base = `Patch applied:\n${summary.join("\n")}`;
-        if (include_diagnostics === false) {
-          return ok(base);
-        }
-        const diagTargets = planned
-          .filter((item) => item.kind !== "delete")
-          .map((item) => {
-            const targetResolved =
-              item.kind === "update" && item.moveToResolved ? item.moveToResolved : item.resolved;
-            return {
-              absolutePath: targetResolved.fs.absolutePathForRelative(targetResolved.relativePath),
-              displayPath: targetResolved.displayPath,
-            };
-          });
-        const diags = await collectPostEditDiagnostics(diagTargets);
-        return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
-      }, extra);
-    }
+          const base = `Patch applied:\n${summary.join("\n")}`;
+          if (include_diagnostics === false) {
+            return ok(base);
+          }
+          const diagTargets = planned
+            .filter((item) => item.kind !== "delete")
+            .map((item) => {
+              const targetResolved =
+                item.kind === "update" && item.moveToResolved ? item.moveToResolved : item.resolved;
+              return {
+                absolutePath: targetResolved.fs.absolutePathForRelative(
+                  targetResolved.relativePath,
+                ),
+                displayPath: targetResolved.displayPath,
+              };
+            });
+          const diags = await collectPostEditDiagnostics(diagTargets);
+          return ok(`${base}\n\n${formatPostEditDiagnostics(diags)}`);
+        },
+        extra,
+      );
+    },
   );
 
   const authorizeSnapshotRevert = async (
     toolLabel: "undo_edit" | "redo_edit",
     snap: EditSnapshot,
-    currentContent: string
+    currentContent: string,
   ) => {
     if (snap.kind === "directory") {
       if (!snap.existed) {
         const resolvedDir = await security().resolvePath(snap.path);
         const preview = await buildDirectoryDeletePreview(
           resolvedDir.fs,
-          resolvedDir.relativePath
+          resolvedDir.relativePath,
         ).catch(() => undefined);
         if (preview) {
           preview.relativePath = snap.path;
           const decision = await ctx.permissions.requestDeleteDirectoryPermission(preview);
           if (decision === "deny") {
-            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `${toolLabel} directory delete denied by the user.`);
+            throw new WorkspaceMCPError(
+              "USER_PERMISSION_DENIED",
+              `${toolLabel} directory delete denied by the user.`,
+            );
           }
         }
       } else {
         const decision = await ctx.permissions.requestCreateDirectoryPermission(snap.path);
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `${toolLabel} directory restore denied by the user.`);
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            `${toolLabel} directory restore denied by the user.`,
+          );
         }
       }
       return;
@@ -1414,7 +1598,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         snap.path,
         currentContent,
         snap.previousContent,
-        toolLabel
+        toolLabel,
       );
       if (decision === "deny") {
         throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `${toolLabel} denied by the user.`);
@@ -1424,7 +1608,10 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       if (await resolved.fs.fileExists(resolved.relativePath)) {
         const decision = await ctx.permissions.requestDeletePermission(resolved.displayPath);
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `${toolLabel} delete denied by the user.`);
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            `${toolLabel} delete denied by the user.`,
+          );
         }
       }
     }
@@ -1445,13 +1632,15 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         const target = filePath ? (await security().resolvePath(filePath)).displayPath : undefined;
         const batch = editHistory.popLatestBatch(target);
         if (batch.length === 0) {
-          return ok(target ? `No edit history found for ${target}.` : "No edit history available to undo.");
+          return ok(
+            target ? `No edit history found for ${target}.` : "No edit history available to undo.",
+          );
         }
         try {
           const { summaries, inverseSnapshots } = await revertEditBatch(
             security(),
             batch,
-            (snap, currentContent) => authorizeSnapshotRevert("undo_edit", snap, currentContent)
+            (snap, currentContent) => authorizeSnapshotRevert("undo_edit", snap, currentContent),
           );
           if (inverseSnapshots.length > 0) {
             editHistory.pushRedoBatch([...inverseSnapshots].reverse());
@@ -1462,7 +1651,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           throw err;
         }
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -1480,13 +1669,15 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         const target = filePath ? (await security().resolvePath(filePath)).displayPath : undefined;
         const batch = editHistory.popLatestRedoBatch(target);
         if (batch.length === 0) {
-          return ok(target ? `No undone edit found for ${target}.` : "No undone edit available to redo.");
+          return ok(
+            target ? `No undone edit found for ${target}.` : "No undone edit available to redo.",
+          );
         }
         try {
           const { summaries, inverseSnapshots } = await revertEditBatch(
             security(),
             batch,
-            (snap, currentContent) => authorizeSnapshotRevert("redo_edit", snap, currentContent)
+            (snap, currentContent) => authorizeSnapshotRevert("redo_edit", snap, currentContent),
           );
           if (inverseSnapshots.length > 0) {
             editHistory.restoreUndoBatch([...inverseSnapshots].reverse());
@@ -1497,7 +1688,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           throw err;
         }
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -1515,10 +1706,16 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         security().assertWriteSize(content);
         const resolved = await security().resolvePath(filePath);
         if (await resolved.fs.fileExists(resolved.relativePath)) {
-          throw new WorkspaceMCPError("FILE_ALREADY_EXISTS", "File already exists. Use write_file to modify it.");
+          throw new WorkspaceMCPError(
+            "FILE_ALREADY_EXISTS",
+            "File already exists. Use write_file to modify it.",
+          );
         }
         if (await directoryExists(resolved.fs, resolved.relativePath)) {
-          throw new WorkspaceMCPError("FILE_IS_DIRECTORY", "Cannot create file because the target path is an existing directory.");
+          throw new WorkspaceMCPError(
+            "FILE_IS_DIRECTORY",
+            "Cannot create file because the target path is an existing directory.",
+          );
         }
         const decision = await ctx.permissions.requestCreatePermission(resolved.displayPath);
         if (decision === "deny") {
@@ -1527,7 +1724,11 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         const parentDir = parentDirectoryOf(resolved.relativePath);
         const parentDirsToCreate =
           parentDir && parentDir !== "." ? await missingDirectoryChain(resolved.fs, parentDir) : [];
-        await resolved.fs.createFileWithParentsAtomic(resolved.relativePath, content, parentDirsToCreate);
+        await resolved.fs.createFileWithParentsAtomic(
+          resolved.relativePath,
+          content,
+          parentDirsToCreate,
+        );
         recordFileChange(ctx, {
           path: resolved.displayPath,
           before: null,
@@ -1538,7 +1739,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         });
         return ok(`Successfully created ${resolved.displayPath}`);
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -1554,21 +1755,29 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         const resolved = await security().resolvePath(filePath);
         const stat = await resolved.fs.statRelative(resolved.relativePath);
         if (stat.isDirectory()) {
-          throw new WorkspaceMCPError("FILE_IS_DIRECTORY", "delete_file cannot delete directories. Use delete_directory.");
+          throw new WorkspaceMCPError(
+            "FILE_IS_DIRECTORY",
+            "delete_file cannot delete directories. Use delete_directory.",
+          );
         }
         const fingerprintBefore = fileStatFingerprint(stat);
         const decision = await ctx.permissions.requestDeletePermission(resolved.displayPath);
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "File deletion was denied by the user.");
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            "File deletion was denied by the user.",
+          );
         }
-        const statAfter = await resolved.fs.statRelative(resolved.relativePath).catch(() => undefined);
+        const statAfter = await resolved.fs
+          .statRelative(resolved.relativePath)
+          .catch(() => undefined);
         if (!statAfter) {
           throw new WorkspaceMCPError("FILE_NOT_FOUND", "File no longer exists.");
         }
         if (fileStatFingerprint(statAfter) !== fingerprintBefore) {
           throw new WorkspaceMCPError(
             "FILE_CHANGED_DURING_APPROVAL",
-            "File changed while the operation was awaiting approval. Deletion was not applied."
+            "File changed while the operation was awaiting approval. Deletion was not applied.",
           );
         }
         const srcAbs = resolved.fs.absolutePathForRelative(resolved.relativePath);
@@ -1586,11 +1795,15 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
             previousContentBase64: isBinary ? rawBuf.toString("base64") : undefined,
           });
         } else {
-          ctx.services.context.recordFileTouch(resolved.displayPath, "delete_file", ctx.getClientLabel());
+          ctx.services.context.recordFileTouch(
+            resolved.displayPath,
+            "delete_file",
+            ctx.getClientLabel(),
+          );
         }
         return ok(`Successfully deleted ${resolved.displayPath}`);
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -1601,7 +1814,10 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       inputSchema: {
         source_path: z.string().describe("Workspace-relative source file path"),
         destination_path: z.string().describe("Workspace-relative destination file path"),
-        overwrite: z.boolean().optional().describe("Overwrite destination if it exists (default false)"),
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe("Overwrite destination if it exists (default false)"),
       },
     },
     async ({ source_path, destination_path, overwrite }) => {
@@ -1615,10 +1831,16 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         }
         const srcStat = await src.fs.statRelative(src.relativePath);
         if (!srcStat.isFile()) {
-          throw new WorkspaceMCPError("FILE_IS_DIRECTORY", `Source path is a directory: ${source_path}`);
+          throw new WorkspaceMCPError(
+            "FILE_IS_DIRECTORY",
+            `Source path is a directory: ${source_path}`,
+          );
         }
         if (!overwrite && (await dest.fs.fileExists(dest.relativePath))) {
-          throw new WorkspaceMCPError("FILE_ALREADY_EXISTS", `Destination already exists: ${destination_path}`);
+          throw new WorkspaceMCPError(
+            "FILE_ALREADY_EXISTS",
+            `Destination already exists: ${destination_path}`,
+          );
         }
 
         const readDecision = isSensitivePath(src.displayPath)
@@ -1640,7 +1862,8 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           : undefined;
 
         const parentDir = parentDirectoryOf(dest.relativePath);
-        const parents = parentDir && parentDir !== "." ? await missingDirectoryChain(dest.fs, parentDir) : [];
+        const parents =
+          parentDir && parentDir !== "." ? await missingDirectoryChain(dest.fs, parentDir) : [];
 
         if (src.fs === dest.fs) {
           await src.fs.moveFileAtomic(src.relativePath, dest.relativePath, parents, { overwrite });
@@ -1684,7 +1907,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         ctx.services.context.recordFileTouch(dest.displayPath, "move_file", ctx.getClientLabel());
         return ok(`Moved ${src.displayPath} -> ${dest.displayPath}`);
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -1695,7 +1918,10 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       inputSchema: {
         source_path: z.string().describe("Workspace-relative source file path"),
         destination_path: z.string().describe("Workspace-relative destination file path"),
-        overwrite: z.boolean().optional().describe("Overwrite destination if it exists (default false)"),
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe("Overwrite destination if it exists (default false)"),
       },
     },
     async ({ source_path, destination_path, overwrite }) => {
@@ -1704,18 +1930,30 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         const src = await security().validateRead(source_path);
         const dest = await security().resolvePath(destination_path);
         if (src.displayPath === dest.displayPath) {
-          throw new WorkspaceMCPError("INVALID_ARGUMENT", "Source and destination paths must differ.");
+          throw new WorkspaceMCPError(
+            "INVALID_ARGUMENT",
+            "Source and destination paths must differ.",
+          );
         }
         const srcStat = await src.fs.statRelative(src.relativePath);
         if (!srcStat.isFile()) {
-          throw new WorkspaceMCPError("FILE_IS_DIRECTORY", `Source path is a directory: ${source_path}`);
+          throw new WorkspaceMCPError(
+            "FILE_IS_DIRECTORY",
+            `Source path is a directory: ${source_path}`,
+          );
         }
         if (!overwrite && (await dest.fs.fileExists(dest.relativePath))) {
-          throw new WorkspaceMCPError("FILE_ALREADY_EXISTS", `Destination already exists: ${destination_path}`);
+          throw new WorkspaceMCPError(
+            "FILE_ALREADY_EXISTS",
+            `Destination already exists: ${destination_path}`,
+          );
         }
 
         if (isSensitivePath(src.displayPath)) {
-          const readDecision = await ctx.permissions.requestReadPermission(src.displayPath, "copy_file");
+          const readDecision = await ctx.permissions.requestReadPermission(
+            src.displayPath,
+            "copy_file",
+          );
           if (readDecision === "deny") {
             throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Copy denied by the user.");
           }
@@ -1732,7 +1970,8 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
           : undefined;
 
         const parentDir = parentDirectoryOf(dest.relativePath);
-        const parents = parentDir && parentDir !== "." ? await missingDirectoryChain(dest.fs, parentDir) : [];
+        const parents =
+          parentDir && parentDir !== "." ? await missingDirectoryChain(dest.fs, parentDir) : [];
 
         if (src.fs === dest.fs) {
           await src.fs.copyFileAtomic(src.relativePath, dest.relativePath, parents, { overwrite });
@@ -1758,7 +1997,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         ctx.services.context.recordFileTouch(dest.displayPath, "copy_file", ctx.getClientLabel());
         return ok(`Copied ${src.displayPath} -> ${dest.displayPath}`);
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -1772,14 +2011,22 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       return runTool(ctx, "create_directory", dirPath, async () => {
         const resolved = await security().resolvePath(dirPath);
         if (await pathIsExistingFile(resolved.fs, resolved.relativePath)) {
-          throw new WorkspaceMCPError("PATH_IS_FILE", "Cannot create directory because the target path is an existing file.");
+          throw new WorkspaceMCPError(
+            "PATH_IS_FILE",
+            "Cannot create directory because the target path is an existing file.",
+          );
         }
         if (await directoryExists(resolved.fs, resolved.relativePath)) {
           return ok("Directory already exists.");
         }
-        const decision = await ctx.permissions.requestCreateDirectoryPermission(resolved.displayPath);
+        const decision = await ctx.permissions.requestCreateDirectoryPermission(
+          resolved.displayPath,
+        );
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Directory creation was denied by the user.");
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            "Directory creation was denied by the user.",
+          );
         }
         const directoriesToCreate = await missingDirectoryChain(resolved.fs, resolved.relativePath);
         if (directoriesToCreate.length === 0) {
@@ -1797,7 +2044,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         });
         return ok(`Successfully created directory ${resolved.displayPath}`);
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -1816,11 +2063,15 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         preview.relativePath = resolved.displayPath;
         const decision = await ctx.permissions.requestDeleteDirectoryPermission(preview);
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Directory deletion was denied by the user.");
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            "Directory deletion was denied by the user.",
+          );
         }
-        const dirSnapshot = await captureDirectorySnapshot(resolved.fs, resolved.relativePath).catch(
-          () => undefined
-        );
+        const dirSnapshot = await captureDirectorySnapshot(
+          resolved.fs,
+          resolved.relativePath,
+        ).catch(() => undefined);
         await resolved.fs.deleteDirectoryRecursive(resolved.relativePath);
         if (dirSnapshot) {
           editHistory.record({
@@ -1836,7 +2087,7 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
         }
         return ok(`Successfully deleted directory ${resolved.displayPath}`);
       });
-    }
+    },
   );
 
   registerGitTools(server, ctx);
@@ -1849,69 +2100,102 @@ export function registerMcpTools(server: McpServer, ctx: ToolHandlersContext): v
       description: "Returns recent AI edit history revisions for a workspace file (metadata only).",
       inputSchema: {
         path: z.string().describe("Workspace-relative file path"),
-        limit: z.number().int().min(1).max(50).optional().describe("Max revisions to return (default 20)"),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe("Max revisions to return (default 20)"),
       },
     },
     async ({ path: filePath, limit }, extra) => {
-      return runTool(ctx, "get_file_history", filePath, async () => {
-        const resolved = await security().resolvePath(filePath);
-        const revisions = ctx.services.fileHistory?.getRevisions(resolved.displayPath, limit ?? 20) ?? [];
-        return {
-          content: [{ type: "text" as const, text: JSON.stringify({ path: resolved.displayPath, revisions }, null, 2) }],
-        };
-      }, extra);
-    }
+      return runTool(
+        ctx,
+        "get_file_history",
+        filePath,
+        async () => {
+          const resolved = await security().resolvePath(filePath);
+          const revisions =
+            ctx.services.fileHistory?.getRevisions(resolved.displayPath, limit ?? 20) ?? [];
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: JSON.stringify({ path: resolved.displayPath, revisions }, null, 2),
+              },
+            ],
+          };
+        },
+        extra,
+      );
+    },
   );
 
   server.registerTool(
     "restore_file_version",
     {
       annotations: getToolAnnotations("restore_file_version"),
-      description: "Restores a workspace file to a specific revision from WorkspaceMCP AI edit history.",
+      description:
+        "Restores a workspace file to a specific revision from WorkspaceMCP AI edit history.",
       inputSchema: {
         path: z.string().describe("Workspace-relative file path"),
         revision_id: z.string().describe("Revision ID from get_file_history"),
       },
     },
     async ({ path: filePath, revision_id }, extra) => {
-      return runTool(ctx, "restore_file_version", filePath, async () => {
-        const resolved = await security().resolvePath(filePath);
-        const rev = ctx.services.fileHistory?.getRevisionById(revision_id);
-        if (!rev || rev.path !== resolved.displayPath) {
-          throw new WorkspaceMCPError("FILE_NOT_FOUND", `Revision '${revision_id}' not found for ${resolved.displayPath}.`);
-        }
-        const targetContent = await ctx.services.fileHistory?.readBlob(rev.afterHash);
-        if (targetContent === undefined) {
-          throw new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", "Revision content is not available.");
-        }
-        const existingBefore = await resolved.fs.readFileIfExists(resolved.relativePath);
-        const current = existingBefore ?? "";
-        const decision = await ctx.permissions.requestWritePermission(
-          resolved.displayPath,
-          current,
-          targetContent,
-          "restore_file_version"
-        );
-        if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Restore denied by the user.");
-        }
-        await resolved.fs.writeFileAtomic(
-          resolved.relativePath,
-          targetContent,
-          existingBefore !== undefined ? { expectedContentHash: contentSha256(existingBefore) } : undefined
-        );
-        recordFileChange(ctx, {
-          path: resolved.displayPath,
-          before: current,
-          after: targetContent,
-          tool: "restore_file_version",
-          existed: true,
-          expectedHashAfter: contentSha256(targetContent),
-          note: `Restored revision ${revision_id}`,
-        });
-        return ok(`Restored ${resolved.displayPath} to revision ${revision_id}.`);
-      }, extra);
-    }
+      return runTool(
+        ctx,
+        "restore_file_version",
+        filePath,
+        async () => {
+          const resolved = await security().resolvePath(filePath);
+          const rev = ctx.services.fileHistory?.getRevisionById(revision_id);
+          if (!rev || rev.path !== resolved.displayPath) {
+            throw new WorkspaceMCPError(
+              "FILE_NOT_FOUND",
+              `Revision '${revision_id}' not found for ${resolved.displayPath}.`,
+            );
+          }
+          const targetContent = await ctx.services.fileHistory?.readBlob(rev.afterHash);
+          if (targetContent === undefined) {
+            throw new WorkspaceMCPError(
+              "OPERATION_NOT_SUPPORTED",
+              "Revision content is not available.",
+            );
+          }
+          const existingBefore = await resolved.fs.readFileIfExists(resolved.relativePath);
+          const current = existingBefore ?? "";
+          const decision = await ctx.permissions.requestWritePermission(
+            resolved.displayPath,
+            current,
+            targetContent,
+            "restore_file_version",
+          );
+          if (decision === "deny") {
+            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Restore denied by the user.");
+          }
+          await resolved.fs.writeFileAtomic(
+            resolved.relativePath,
+            targetContent,
+            existingBefore !== undefined
+              ? { expectedContentHash: contentSha256(existingBefore) }
+              : undefined,
+          );
+          recordFileChange(ctx, {
+            path: resolved.displayPath,
+            before: current,
+            after: targetContent,
+            tool: "restore_file_version",
+            existed: true,
+            expectedHashAfter: contentSha256(targetContent),
+            note: `Restored revision ${revision_id}`,
+          });
+          return ok(`Restored ${resolved.displayPath} to revision ${revision_id}.`);
+        },
+        extra,
+      );
+    },
   );
 
   registerExecutionTools(server, ctx);
@@ -1926,7 +2210,7 @@ export function gitForRoot(ctx: ToolHandlersContext, rootName?: string): GitCont
   if (!found) {
     throw new WorkspaceMCPError(
       "INVALID_ARGUMENT",
-      `Unknown workspace root "${rootName}". Available: ${ctx.workspace.roots.map((r) => r.name).join(", ")}`
+      `Unknown workspace root "${rootName}". Available: ${ctx.workspace.roots.map((r) => r.name).join(", ")}`,
     );
   }
   return gitProviderForRoot(found.path);
@@ -1939,11 +2223,14 @@ function registerGitTools(server: McpServer, ctx: ToolHandlersContext): void {
       annotations: getToolAnnotations("git_status"),
       description: "Read-only git status for a workspace root (defaults to primary).",
       inputSchema: {
-        root: z.string().optional().describe("Optional workspace folder name in multi-root workspaces"),
+        root: z
+          .string()
+          .optional()
+          .describe("Optional workspace folder name in multi-root workspaces"),
       },
     },
     async ({ root }) =>
-      runTool(ctx, "git_status", root, async () => ok(await gitForRoot(ctx, root).status()))
+      runTool(ctx, "git_status", root, async () => ok(await gitForRoot(ctx, root).status())),
   );
 
   server.registerTool(
@@ -1952,11 +2239,14 @@ function registerGitTools(server: McpServer, ctx: ToolHandlersContext): void {
       annotations: getToolAnnotations("git_branch"),
       description: "Read-only current git branch metadata.",
       inputSchema: {
-        root: z.string().optional().describe("Optional workspace folder name in multi-root workspaces"),
+        root: z
+          .string()
+          .optional()
+          .describe("Optional workspace folder name in multi-root workspaces"),
       },
     },
     async ({ root }) =>
-      runTool(ctx, "git_branch", root, async () => ok(await gitForRoot(ctx, root).branch()))
+      runTool(ctx, "git_branch", root, async () => ok(await gitForRoot(ctx, root).branch())),
   );
 
   server.registerTool(
@@ -1966,8 +2256,16 @@ function registerGitTools(server: McpServer, ctx: ToolHandlersContext): void {
       description: "Read-only bounded git diff. Sensitive paths require read approval.",
       inputSchema: {
         path: z.string().optional().describe("Optional workspace-relative path scope"),
-        root: z.string().optional().describe("Optional workspace folder name in multi-root workspaces"),
-        max_chars: z.number().int().positive().optional().describe("Max output chars (default 12000, cap 64000)"),
+        root: z
+          .string()
+          .optional()
+          .describe("Optional workspace folder name in multi-root workspaces"),
+        max_chars: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Max output chars (default 12000, cap 64000)"),
         offset: z.number().int().min(0).optional().describe("File/char offset for paging"),
       },
     },
@@ -1977,7 +2275,7 @@ function registerGitTools(server: McpServer, ctx: ToolHandlersContext): void {
         if (scope && isSensitivePath(normalizeRelativePath(scope))) {
           const decision = await ctx.permissions.requestReadPermission(
             normalizeRelativePath(scope),
-            "git_diff"
+            "git_diff",
           );
           if (decision === "deny") {
             throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Diff denied by the user.");
@@ -1995,23 +2293,41 @@ function registerGitTools(server: McpServer, ctx: ToolHandlersContext): void {
           limitChars,
           truncated: true,
           ...(sliced.nextOffset !== undefined
-            ? { next: { ...(scope ? { path: scope } : {}), ...(root ? { root } : {}), offset: sliced.nextOffset, max_chars: limitChars } }
+            ? {
+                next: {
+                  ...(scope ? { path: scope } : {}),
+                  ...(root ? { root } : {}),
+                  offset: sliced.nextOffset,
+                  max_chars: limitChars,
+                },
+              }
             : {}),
         });
         return ok(`${sliced.text}\n\n${JSON.stringify({ budget: budgetInfo })}`);
       });
-    }
+    },
   );
 
   server.registerTool(
     "git_blame",
     {
       annotations: getToolAnnotations("git_blame"),
-      description: "Show line-by-line git blame (commit, author, date) for a workspace file (max 200 lines).",
+      description:
+        "Show line-by-line git blame (commit, author, date) for a workspace file (max 200 lines).",
       inputSchema: {
         path: z.string().describe("Workspace-relative file path"),
-        start_line: z.number().int().positive().optional().describe("1-based start line (default 1)"),
-        end_line: z.number().int().positive().optional().describe("1-based end line (max start_line + 199)"),
+        start_line: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("1-based start line (default 1)"),
+        end_line: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("1-based end line (max start_line + 199)"),
       },
     },
     async ({ path: filePath, start_line, end_line }) => {
@@ -2019,7 +2335,10 @@ function registerGitTools(server: McpServer, ctx: ToolHandlersContext): void {
         const resolved = await ctx.services.security.validateRead(filePath);
         const classification = ctx.services.security.classify(resolved.displayPath);
         if (classification.requiresReadPrompt) {
-          const decision = await ctx.permissions.requestReadPermission(resolved.displayPath, "git_blame");
+          const decision = await ctx.permissions.requestReadPermission(
+            resolved.displayPath,
+            "git_blame",
+          );
           if (decision === "deny") {
             throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Blame denied by the user.");
           }
@@ -2027,7 +2346,7 @@ function registerGitTools(server: McpServer, ctx: ToolHandlersContext): void {
         const git = gitProviderForRoot(resolved.fs.root);
         return ok(await git.blame(resolved.relativePath, start_line, end_line));
       });
-    }
+    },
   );
 }
 
@@ -2040,9 +2359,7 @@ function registerContextTools(server: McpServer, ctx: ToolHandlersContext): void
       inputSchema: {
         query: z.string().optional(),
         tags: z.array(z.string()).optional(),
-        section: z
-          .enum(["summary", "decisions", "todos", "issues", "files", "history"])
-          .optional(),
+        section: z.enum(["summary", "decisions", "todos", "issues", "files", "history"]).optional(),
         limit: z.number().int().min(1).max(50).optional(),
       },
     },
@@ -2050,7 +2367,7 @@ function registerContextTools(server: McpServer, ctx: ToolHandlersContext): void
       runTool(ctx, "get_project_context", undefined, async () => {
         const result = await ctx.services.context.queryContext({ query, tags, section, limit });
         return okJson(result);
-      })
+      }),
   );
 
   server.registerTool(
@@ -2070,7 +2387,7 @@ function registerContextTools(server: McpServer, ctx: ToolHandlersContext): void
               path: z.string(),
               purpose: z.string().optional(),
               importance: z.string().optional(),
-            })
+            }),
           )
           .optional(),
         knownIssues: z.array(z.string()).optional(),
@@ -2113,7 +2430,7 @@ function registerContextTools(server: McpServer, ctx: ToolHandlersContext): void
                 }
               : {}),
           },
-          clientLabel
+          clientLabel,
         );
         let warning: string | undefined;
         if (patch.taskStatus === "done") {
@@ -2133,7 +2450,7 @@ function registerContextTools(server: McpServer, ctx: ToolHandlersContext): void
           history: updated.history.slice(-20),
           ...(warning ? { warning } : {}),
         });
-      })
+      }),
   );
 
   server.registerTool(
@@ -2153,14 +2470,14 @@ function registerContextTools(server: McpServer, ctx: ToolHandlersContext): void
       runTool(ctx, "add_project_decision", title, async () => {
         const updated = await ctx.services.context.addDecision(
           { title, reason, tags, status, supersedes },
-          ctx.getClientLabel()
+          ctx.getClientLabel(),
         );
         return okJson({
           ...updated,
           workspaceRoots: updated.workspaceRoots.map((r) => r.split(/[\\/]/).pop() || r),
           history: updated.history.slice(-20),
         });
-      })
+      }),
   );
 }
 
@@ -2186,7 +2503,7 @@ function recordFileChange(
     previousContentBase64?: string;
     batchId?: string;
     note?: string;
-  }
+  },
 ): void {
   const client = ctx.getClientLabel();
   ctx.services.editHistory.record({
@@ -2223,7 +2540,7 @@ function recordFileChange(
 function assertFileReadIfRequired(
   ctx: ToolHandlersContext,
   displayPath: string,
-  currentContent: string
+  currentContent: string,
 ): void {
   ctx.services.security.assertNotHardDenied(displayPath);
   const requireRead = vscode.workspace
@@ -2249,7 +2566,12 @@ export function defaultToolDeadlineMs(operation: string): number {
   if (operation.startsWith("lsp_") || operation === "format_file") {
     return 10_000;
   }
-  if (operation === "run_command" || operation === "run_tests" || operation === "wait_for_process_output" || operation === "wait_for_local_server") {
+  if (
+    operation === "run_command" ||
+    operation === "run_tests" ||
+    operation === "wait_for_process_output" ||
+    operation === "wait_for_local_server"
+  ) {
     return 180_000;
   }
   return 120_000;
@@ -2274,7 +2596,7 @@ function shouldEchoProjectHeader(ctx: ToolHandlersContext): string | undefined {
 
 function prependProjectHeader<T extends { content: Array<{ type: "text"; text: string }> }>(
   ctx: ToolHandlersContext,
-  result: T
+  result: T,
 ): T {
   const headerName = shouldEchoProjectHeader(ctx);
   if (!headerName) {
@@ -2312,7 +2634,7 @@ export async function runTool(
   operation: string,
   pathLabel: string | undefined,
   fn: () => Promise<{ content: { type: "text"; text: string }[] }>,
-  extra?: ToolProgressExtra
+  extra?: ToolProgressExtra,
 ) {
   ctx.onToolCall?.(operation);
   ctx.log.info(`MCP request: ${operation}`);
@@ -2321,6 +2643,7 @@ export async function runTool(
   const tokenId = ctx.getTokenId?.();
   const tokenName = ctx.getTokenName?.();
   const callMeta: AuditCallMeta = {};
+  const endInFlight = ctx.services.activity.begin({ tool: operation, path: pathLabel, client });
   const started = Date.now();
   const perfLoop =
     process.env.WORKSPACEMCP_PERF === "1" ? monitorEventLoopDelay({ resolution: 10 }) : undefined;
@@ -2344,114 +2667,128 @@ export async function runTool(
       : undefined;
 
   return auditMetaStorage.run(callMeta, async () => {
-  try {
-    if (ctx.permissions.isToolBlocked(operation)) {
-      callMeta.decision = "policy";
-      throw new WorkspaceMCPError(
-        "USER_PERMISSION_DENIED",
-        `${operation} is blocked in WorkspaceMCP Configure Permissions. Open Configure Permissions from the WorkspaceMCP sidebar.`
+    try {
+      if (ctx.permissions.isToolBlocked(operation)) {
+        callMeta.decision = "policy";
+        throw new WorkspaceMCPError(
+          "USER_PERMISSION_DENIED",
+          `${operation} is blocked in WorkspaceMCP Configure Permissions. Open Configure Permissions from the WorkspaceMCP sidebar.`,
+        );
+      }
+      const deadlineMs = defaultToolDeadlineMs(operation);
+      const result = await withDeadline(
+        operation,
+        deadlineMs,
+        () => runWithApprovalHeartbeat(heartbeat, fn),
+        { signal: extra?.signal },
       );
-    }
-    const deadlineMs = defaultToolDeadlineMs(operation);
-    const result = await withDeadline(
-      operation,
-      deadlineMs,
-      () => runWithApprovalHeartbeat(heartbeat, fn),
-      { signal: extra?.signal }
-    );
-    const durationMs = Date.now() - started;
-    try {
-      ctx.services.activity.record({
-        timestamp: Date.now(),
-        tool: operation,
-        path: pathLabel,
-        client,
-        status: "ALLOWED",
-        durationMs,
-      });
-    } catch {
-      // never fail tool response due to activity logging
-    }
-    try {
-      void ctx.services.audit
-        .record({
-          operation,
+      const durationMs = Date.now() - started;
+      try {
+        ctx.services.activity.record({
+          timestamp: Date.now(),
+          tool: operation,
           path: pathLabel,
           client,
-          result: "ALLOWED",
+          status: "ALLOWED",
           durationMs,
+        });
+      } catch {
+        // never fail tool response due to activity logging
+      }
+      try {
+        void ctx.services.audit
+          .record({
+            operation,
+            path: pathLabel,
+            client,
+            result: "ALLOWED",
+            durationMs,
+            sessionId,
+            tokenId,
+            tokenName,
+            ...(callMeta.command ? { command: callMeta.command } : {}),
+            ...(callMeta.exitCode !== undefined ? { exitCode: callMeta.exitCode } : {}),
+            ...(callMeta.files ? { files: callMeta.files } : {}),
+            ...(callMeta.decision ? { decision: callMeta.decision } : {}),
+            ...(callMeta.risk ? { risk: callMeta.risk } : {}),
+          })
+          .catch(() => undefined);
+      } catch {
+        // never fail tool response due to audit logging
+      }
+      try {
+        ctx.services.usage.record({
+          client,
           sessionId,
-          tokenId,
-          tokenName,
-          ...(callMeta.command ? { command: callMeta.command } : {}),
-          ...(callMeta.exitCode !== undefined ? { exitCode: callMeta.exitCode } : {}),
-          ...(callMeta.files ? { files: callMeta.files } : {}),
-          ...(callMeta.decision ? { decision: callMeta.decision } : {}),
-          ...(callMeta.risk ? { risk: callMeta.risk } : {}),
-        })
-        .catch(() => undefined);
-    } catch {
-      // never fail tool response due to audit logging
-    }
-    return prependProjectHeader(ctx, result);
-  } catch (err: unknown) {
-    const denied =
-      err instanceof WorkspaceMCPError && err.code === "USER_PERMISSION_DENIED" ? "DENIED" : "ERROR";
-    const durationMs = Date.now() - started;
-    const detail = err instanceof WorkspaceMCPError ? err.code : undefined;
-    const decisionSource: AuditDecisionSource | undefined =
-      callMeta.decision ??
-      (err instanceof WorkspaceMCPError && err.code === "TIMEOUT"
-        ? "timeout"
-        : err instanceof WorkspaceMCPError && err.code === "USER_PERMISSION_DENIED"
-          ? "user-deny"
-          : undefined);
-    try {
-      ctx.services.activity.record({
-        timestamp: Date.now(),
-        tool: operation,
-        path: pathLabel,
-        client,
-        status: denied,
-        durationMs,
-        detail,
-      });
-    } catch {
-      // ignore activity error
-    }
-    try {
-      void ctx.services.audit
-        .record({
-          operation,
+          outputChars: result.content.reduce((n, c) => n + c.text.length, 0),
+        });
+      } catch {
+        // never fail tool response due to usage metering
+      }
+      return prependProjectHeader(ctx, result);
+    } catch (err: unknown) {
+      const denied =
+        err instanceof WorkspaceMCPError && err.code === "USER_PERMISSION_DENIED"
+          ? "DENIED"
+          : "ERROR";
+      const durationMs = Date.now() - started;
+      const detail = err instanceof WorkspaceMCPError ? err.code : undefined;
+      const decisionSource: AuditDecisionSource | undefined =
+        callMeta.decision ??
+        (err instanceof WorkspaceMCPError && err.code === "TIMEOUT"
+          ? "timeout"
+          : err instanceof WorkspaceMCPError && err.code === "USER_PERMISSION_DENIED"
+            ? "user-deny"
+            : undefined);
+      try {
+        ctx.services.activity.record({
+          timestamp: Date.now(),
+          tool: operation,
           path: pathLabel,
           client,
-          result: denied,
+          status: denied,
           durationMs,
           detail,
-          sessionId,
-          tokenId,
-          tokenName,
-          ...(callMeta.command ? { command: callMeta.command } : {}),
-          ...(callMeta.exitCode !== undefined ? { exitCode: callMeta.exitCode } : {}),
-          ...(callMeta.files ? { files: callMeta.files } : {}),
-          ...(decisionSource ? { decision: decisionSource } : {}),
-          ...(callMeta.risk ? { risk: callMeta.risk } : {}),
-        })
-        .catch(() => undefined);
-    } catch {
-      // ignore audit error
+        });
+      } catch {
+        // ignore activity error
+      }
+      try {
+        void ctx.services.audit
+          .record({
+            operation,
+            path: pathLabel,
+            client,
+            result: denied,
+            durationMs,
+            detail,
+            sessionId,
+            tokenId,
+            tokenName,
+            ...(callMeta.command ? { command: callMeta.command } : {}),
+            ...(callMeta.exitCode !== undefined ? { exitCode: callMeta.exitCode } : {}),
+            ...(callMeta.files ? { files: callMeta.files } : {}),
+            ...(decisionSource ? { decision: decisionSource } : {}),
+            ...(callMeta.risk ? { risk: callMeta.risk } : {}),
+          })
+          .catch(() => undefined);
+      } catch {
+        // ignore audit error
+      }
+      const coded = toWorkspaceMCPError(err);
+      return prependProjectHeader(ctx, toolErrorFromWorkspaceMCP(coded));
+    } finally {
+      endInFlight();
+      if (perfLoop) {
+        perfLoop.disable();
+        const durationMs = Date.now() - started;
+        const p99Ms = (perfLoop.percentile(99) / 1e6).toFixed(2);
+        const maxMs = (perfLoop.max / 1e6).toFixed(2);
+        ctx.log.info(
+          `PERF ${operation}: duration=${durationMs}ms loopP99=${p99Ms}ms loopMax=${maxMs}ms`,
+        );
+      }
     }
-    const coded = toWorkspaceMCPError(err);
-    return prependProjectHeader(ctx, toolErrorFromWorkspaceMCP(coded));
-  } finally {
-    if (perfLoop) {
-      perfLoop.disable();
-      const durationMs = Date.now() - started;
-      const p99Ms = (perfLoop.percentile(99) / 1e6).toFixed(2);
-      const maxMs = (perfLoop.max / 1e6).toFixed(2);
-      ctx.log.info(`PERF ${operation}: duration=${durationMs}ms loopP99=${p99Ms}ms loopMax=${maxMs}ms`);
-    }
-  }
   });
 }
 
@@ -2479,7 +2816,7 @@ const MAX_LINE_DISPLAY_CHARS = 2000;
 function formatReadSlice(
   displayPath: string,
   content: string,
-  options: { offset?: number; limit?: number; ifNoneMatch?: string; maxBytes?: number }
+  options: { offset?: number; limit?: number; ifNoneMatch?: string; maxBytes?: number },
 ): { text: string; sha256: string; unchanged: boolean } {
   const sha256 = contentSha256(content);
   if (options.ifNoneMatch && options.ifNoneMatch.trim() === sha256) {
@@ -2543,7 +2880,7 @@ interface PostEditDiagnosticsResult {
 
 async function collectPostEditDiagnostics(
   targets: Array<{ absolutePath: string; displayPath: string }>,
-  maxWaitMs: number = 3000
+  maxWaitMs: number = 3000,
 ): Promise<PostEditDiagnosticsResult> {
   if (targets.length === 0) {
     return { diagnostics: [], analyzed: true };
@@ -2553,7 +2890,7 @@ async function collectPostEditDiagnostics(
   for (const target of targets) {
     const uri = vscode.Uri.file(target.absolutePath);
     const alreadyOpen = vscode.workspace.textDocuments.some(
-      (d) => d.uri.toString() === uri.toString()
+      (d) => d.uri.toString() === uri.toString(),
     );
     if (!alreadyOpen) {
       await vscode.workspace.openTextDocument(uri).then(undefined, () => undefined);
@@ -2630,7 +2967,7 @@ function formatPostEditDiagnostics(result: PostEditDiagnosticsResult): string {
   }
   const hasErrors = result.diagnostics.some((d) => d.severity === "error");
   const lines = result.diagnostics.map(
-    (d) => `- [${d.severity}] ${d.file}:${d.line}:${d.column} ${d.message}`
+    (d) => `- [${d.severity}] ${d.file}:${d.line}:${d.column} ${d.message}`,
   );
   const hint = hasErrors ? "\n\nnext: fix diagnostics before running tests." : "";
   return `Diagnostics (${result.diagnostics.length}):\n${lines.join("\n")}${hint}`;

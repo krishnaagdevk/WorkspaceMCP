@@ -33,11 +33,17 @@ const BLOCK_PATTERNS: { pattern: RegExp; reason: string }[] = [
 ];
 
 const APPROVAL_PATTERNS: { pattern: RegExp; reason: string }[] = [
-  { pattern: /\b(npm|pnpm|yarn|bun)\s+(install|i\b|add|remove|uninstall|update)\b/i, reason: "Package install/modify" },
+  {
+    pattern: /\b(npm|pnpm|yarn|bun)\s+(install|i\b|add|remove|uninstall|update)\b/i,
+    reason: "Package install/modify",
+  },
   { pattern: /\bpip\s+install\b/i, reason: "Python package install" },
   { pattern: /\bpoetry\s+add\b/i, reason: "Poetry dependency change" },
   { pattern: /\bdocker\s+/i, reason: "Docker command" },
-  { pattern: /\bgit\s+(push|commit|reset|clean|rebase|merge|pull)\b/i, reason: "Git write/network operation" },
+  {
+    pattern: /\bgit\s+(push|commit|reset|clean|rebase|merge|pull)\b/i,
+    reason: "Git write/network operation",
+  },
   { pattern: /\bgit\s+checkout\s+-f\b/i, reason: "Destructive git checkout" },
   { pattern: /\bgit\s+(?:-c\b|--exec-path\b)/i, reason: "Git execution flag requires approval" },
   { pattern: /\brg\s+--pre\b/i, reason: "ripgrep --pre executes external commands" },
@@ -219,8 +225,23 @@ function isSafeGitReadCommand(tokens: string[]): boolean {
   }
 
   const args = tokens.slice(2);
-  if (sub === "status" || sub === "branch" || sub === "rev-parse" || sub === "ls-files") {
+  if (sub === "status" || sub === "rev-parse" || sub === "ls-files") {
     return true;
+  }
+  if (sub === "branch") {
+    // Only listing forms: -D/-m/-c/--set-upstream or a bare name would modify refs.
+    const listOnly = new Set([
+      "-a",
+      "--all",
+      "-r",
+      "--remotes",
+      "-v",
+      "-vv",
+      "--verbose",
+      "--show-current",
+      "--list",
+    ]);
+    return args.every((a) => listOnly.has(a.toLowerCase()));
   }
   if (sub === "remote") {
     return args.length === 1 && args[0] === "-v";
@@ -230,7 +251,8 @@ function isSafeGitReadCommand(tokens: string[]): boolean {
     const forbidden = new Set(["-p", "--patch", "--output", "--no-index", "--ext-diff"]);
     for (const arg of args) {
       const lower = arg.toLowerCase();
-      if (forbidden.has(lower) || lower.startsWith("--output=")) {
+      // git accepts unambiguous long-option prefixes, so --out=f also writes a file.
+      if (forbidden.has(lower) || /^--ou/.test(lower)) {
         return false;
       }
     }
@@ -325,7 +347,10 @@ function classifySingleSegment(segment: string): CommandClassification {
   }
 
   if (hasBlockedSecretEnvRead(segment)) {
-    return { risk: "block", reason: "Reading secret environment variables via PowerShell is not allowed." };
+    return {
+      risk: "block",
+      reason: "Reading secret environment variables via PowerShell is not allowed.",
+    };
   }
 
   const stripped = stripAllowedStderrMerge(segment);
@@ -333,7 +358,8 @@ function classifySingleSegment(segment: string): CommandClassification {
   if (hasSensitivePathArg(tokens)) {
     return {
       risk: "block",
-      reason: "Accessing sensitive files via shell is not allowed. Use read_file with user approval.",
+      reason:
+        "Accessing sensitive files via shell is not allowed. Use read_file with user approval.",
     };
   }
 
@@ -344,7 +370,10 @@ function classifySingleSegment(segment: string): CommandClassification {
   }
 
   if (hasUnsafeShellSyntax(stripped)) {
-    return { risk: "approval", reason: "Redirection, backgrounding, or subshell syntax requires approval." };
+    return {
+      risk: "approval",
+      reason: "Redirection, backgrounding, or subshell syntax requires approval.",
+    };
   }
 
   if (isSafeDirectoryCommand(tokens)) {
@@ -386,7 +415,10 @@ export function classifyCommand(command: string): CommandClassification {
   }
 
   if (hasBlockedSecretEnvRead(trimmed)) {
-    return { risk: "block", reason: "Reading secret environment variables via PowerShell is not allowed." };
+    return {
+      risk: "block",
+      reason: "Reading secret environment variables via PowerShell is not allowed.",
+    };
   }
 
   const segments = splitCommandSegments(trimmed);

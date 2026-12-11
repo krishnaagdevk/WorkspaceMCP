@@ -16,11 +16,7 @@ const SENSITIVE_BASENAMES = new Set([
   "local.settings.json",
 ]);
 
-const NON_SENSITIVE_ENV_BASENAMES = new Set([
-  ".env.example",
-  ".env.sample",
-  ".env.template",
-]);
+const NON_SENSITIVE_ENV_BASENAMES = new Set([".env.example", ".env.sample", ".env.template"]);
 
 const SENSITIVE_EXTENSIONS = [
   ".pem",
@@ -172,7 +168,7 @@ export interface SensitiveEvaluationResult {
 function evaluateSinglePath(
   relativePath: string,
   askPatterns: string[],
-  denyPatterns: string[]
+  denyPatterns: string[],
 ): SensitiveEvaluationResult {
   for (const pattern of denyPatterns) {
     if (matchesSensitiveGlob(pattern, relativePath)) {
@@ -196,7 +192,7 @@ function evaluateSinglePath(
 
 export function evaluateSensitivePath(
   relativePath: string,
-  options: SensitiveEvaluationOptions = {}
+  options: SensitiveEvaluationOptions = {},
 ): SensitiveEvaluationResult {
   const askPatterns = options.askPatterns ?? [];
   const denyPatterns = options.denyPatterns ?? [];
@@ -226,7 +222,7 @@ export function isSensitivePath(relativePath: string, askPatterns: string[] = []
 export function isHardDeniedPath(
   relativePath: string,
   denyPatterns: string[] = [],
-  realRelativePath?: string
+  realRelativePath?: string,
 ): boolean {
   return evaluateSensitivePath(relativePath, { denyPatterns, realRelativePath }).hardDenied;
 }
@@ -234,7 +230,7 @@ export function isHardDeniedPath(
 export function isSensitiveDirectoryPath(
   relativePath: string,
   askPatterns: string[] = [],
-  denyPatterns: string[] = []
+  denyPatterns: string[] = [],
 ): boolean {
   const normalized = normalizeRelativePath(relativePath);
   const direct = evaluateSensitivePath(normalized, { askPatterns, denyPatterns });

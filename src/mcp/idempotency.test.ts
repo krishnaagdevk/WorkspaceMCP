@@ -45,7 +45,11 @@ describe("IdempotencyStore", () => {
   it("never replays errors", async () => {
     const store = new IdempotencyStore();
     let calls = 0;
-    const key = computeIdempotencyKey({ tokenId: "tok1", toolName: "edit_file", args: { path: "a.ts" } });
+    const key = computeIdempotencyKey({
+      tokenId: "tok1",
+      toolName: "edit_file",
+      args: { path: "a.ts" },
+    });
 
     const r1 = await store.execute({
       key,

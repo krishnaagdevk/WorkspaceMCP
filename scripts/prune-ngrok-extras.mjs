@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(
-  readFileSync(path.join(root, "scripts", "ngrok-platform-packages.json"), "utf8")
+  readFileSync(path.join(root, "scripts", "ngrok-platform-packages.json"), "utf8"),
 );
 const excluded = manifest.excludedFromVsix ?? [];
 

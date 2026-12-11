@@ -4,11 +4,7 @@ import * as path from "node:path";
 const BLOCKED_ENV_NAME =
   /(?:TOKEN|SECRET|PASSWORD|PASSWD|API[_-]?KEY|_KEY$|AUTHTOKEN|NGROK|ANTHROPIC|OPENAI|GEMINI|GOOGLE_API|AWS_|AZURE_|GITHUB_TOKEN|NPM_TOKEN|DATABASE_URL|CONNECTION_STRING|CREDENTIAL)/i;
 
-const EXPLICIT_ALLOWED_ENV_KEYS = new Set([
-  "PATH",
-  "Path",
-  "SSH_AUTH_SOCK",
-]);
+const EXPLICIT_ALLOWED_ENV_KEYS = new Set(["PATH", "Path", "SSH_AUTH_SOCK"]);
 
 const IMPORTANT_WINDOWS_KEYS = [
   "APPDATA",
@@ -56,12 +52,16 @@ export interface ShellInvocation {
 
 export function findGitBashPath(
   env: NodeJS.ProcessEnv = process.env,
-  existsFn: (p: string) => boolean = fsSync.existsSync
+  existsFn: (p: string) => boolean = fsSync.existsSync,
 ): string | undefined {
   const candidates = [
     env.ProgramFiles ? path.join(env.ProgramFiles, "Git", "bin", "bash.exe") : undefined,
-    env["ProgramFiles(x86)"] ? path.join(env["ProgramFiles(x86)"], "Git", "bin", "bash.exe") : undefined,
-    env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, "Programs", "Git", "bin", "bash.exe") : undefined,
+    env["ProgramFiles(x86)"]
+      ? path.join(env["ProgramFiles(x86)"], "Git", "bin", "bash.exe")
+      : undefined,
+    env.LOCALAPPDATA
+      ? path.join(env.LOCALAPPDATA, "Programs", "Git", "bin", "bash.exe")
+      : undefined,
   ].filter((p): p is string => Boolean(p));
 
   for (const c of candidates) {
@@ -78,7 +78,7 @@ export function resolveShellInvocation(
   platform: NodeJS.Platform = process.platform,
   comSpec: string | undefined = process.env.ComSpec,
   existsFn: (p: string) => boolean = fsSync.existsSync,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
 ): ShellInvocation {
   const trimmed = shell?.trim();
   const lower = trimmed?.toLowerCase();
@@ -101,7 +101,12 @@ export function resolveShellInvocation(
     return { executable: "/bin/sh", args: ["-c", command], kind: "bash" };
   }
 
-  if (lower === "powershell" || lower === "powershell.exe" || lower === "pwsh" || lower === "pwsh.exe") {
+  if (
+    lower === "powershell" ||
+    lower === "powershell.exe" ||
+    lower === "pwsh" ||
+    lower === "pwsh.exe"
+  ) {
     const exe = lower!.startsWith("pwsh")
       ? trimmed
       : platform === "win32"

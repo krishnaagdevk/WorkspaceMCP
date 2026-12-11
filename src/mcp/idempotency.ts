@@ -24,15 +24,15 @@ export function computeIdempotencyKey(opts: {
       JSON.stringify({
         tokenId: opts.tokenId,
         toolName: opts.toolName,
-        key: opts.requestId ? { request_id: opts.requestId } : opts.args ?? {},
-      })
+        key: opts.requestId ? { request_id: opts.requestId } : (opts.args ?? {}),
+      }),
     )
     .digest("hex");
 }
 
-function appendReplayedFlag<T extends { content?: Array<{ type: string; text?: string }>; isError?: boolean }>(
-  result: T
-): T {
+function appendReplayedFlag<
+  T extends { content?: Array<{ type: string; text?: string }>; isError?: boolean },
+>(result: T): T {
   if (!result.content || result.content.length === 0) {
     return result;
   }
@@ -62,7 +62,7 @@ export class IdempotencyStore<
   T extends { content?: Array<{ type: string; text?: string }>; isError?: boolean } = {
     content?: Array<{ type: string; text?: string }>;
     isError?: boolean;
-  }
+  },
 > {
   private readonly inFlight = new Map<string, Promise<T>>();
   private readonly completed = new Map<string, IdempotencyEntry<T>>();
@@ -70,7 +70,7 @@ export class IdempotencyStore<
   constructor(
     private readonly ttlMs = 120_000,
     private readonly maxEntries = 100,
-    private readonly nowFn: () => number = () => Date.now()
+    private readonly nowFn: () => number = () => Date.now(),
   ) {}
 
   private prune(): void {
@@ -109,7 +109,9 @@ export class IdempotencyStore<
         return appendReplayedFlag(cached.result);
       }
       const currentHashes = await opts.resolveHashes(cached.fileHashes.map((f) => f.path));
-      const allMatch = cached.fileHashes.every((rec, idx) => currentHashes[idx]?.sha256 === rec.sha256);
+      const allMatch = cached.fileHashes.every(
+        (rec, idx) => currentHashes[idx]?.sha256 === rec.sha256,
+      );
       if (allMatch) {
         return appendReplayedFlag(cached.result);
       }

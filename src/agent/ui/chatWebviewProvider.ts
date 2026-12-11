@@ -1,13 +1,8 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import type { AppServices } from "../../core/appServices.js";
-import { createCheckpoint, restoreCheckpoint } from "../../git/checkpoint.js";
 import type { Logger } from "../../logger.js";
-import { PermissionManager } from "../../security/permissionManager.js";
-import { runAgent } from "../agentLoop.js";
-import { AGENT_SECRET_KEYS, createAgentProvider, type AgentProviderId } from "../createProvider.js";
-import { buildAgentSystemPrompt, loadProjectInstructions } from "../systemPrompt.js";
-import { McpToolBridge } from "../toolBridge.js";
+import type { AgentProviderId } from "../createProvider.js";
 import { ChatViewStateController } from "./chatViewController.js";
 
 export class AgentChatWebviewProvider implements vscode.WebviewViewProvider {
@@ -17,7 +12,7 @@ export class AgentChatWebviewProvider implements vscode.WebviewViewProvider {
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly services: AppServices,
-    private readonly log: Logger
+    private readonly log: Logger,
   ) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
@@ -52,11 +47,12 @@ export class AgentChatWebviewProvider implements vscode.WebviewViewProvider {
     const confirm = await vscode.window.showWarningMessage(
       `Restore workspace to checkpoint ${id}?`,
       { modal: true },
-      "Restore"
+      "Restore",
     );
     if (confirm !== "Restore") {
       return;
     }
+    const { restoreCheckpoint } = await import("../../git/checkpoint.js");
     await restoreCheckpoint(this.services.workspace.primary.root, id);
     vscode.window.showInformationMessage(`Restored checkpoint ${id}.`);
   }
@@ -76,10 +72,26 @@ export class AgentChatWebviewProvider implements vscode.WebviewViewProvider {
     const contextWindowTokens = cfg.get<number>("agent.contextWindow", 128_000);
     const toolProfile = cfg.get<"lite" | "core" | "full">("toolProfile", "core");
 
+    const [
+      { AGENT_SECRET_KEYS, createAgentProvider },
+      { createCheckpoint },
+      { PermissionManager },
+      { McpToolBridge },
+      { buildAgentSystemPrompt, loadProjectInstructions },
+      { runAgent },
+    ] = await Promise.all([
+      import("../createProvider.js"),
+      import("../../git/checkpoint.js"),
+      import("../../security/permissionManager.js"),
+      import("../toolBridge.js"),
+      import("../systemPrompt.js"),
+      import("../agentLoop.js"),
+    ]);
+
     const apiKey = (await this.context.secrets.get(AGENT_SECRET_KEYS[providerId])) ?? "";
     if (!apiKey && providerId !== "openai-compatible") {
       this.controller.failRun(
-        `No API key set for ${providerId}. Run "WorkspaceMCP: Set Agent API Key".`
+        `No API key set for ${providerId}. Run "WorkspaceMCP: Set Agent API Key".`,
       );
       this.postState();
       return;
@@ -100,7 +112,7 @@ export class AgentChatWebviewProvider implements vscode.WebviewViewProvider {
       this.log,
       () => "WorkspaceMCP Agent",
       this.services.toolPermissions,
-      this.services.sessionApprovals
+      this.services.sessionApprovals,
     );
     const bridge = new McpToolBridge(
       {
@@ -109,7 +121,7 @@ export class AgentChatWebviewProvider implements vscode.WebviewViewProvider {
         log: this.log,
         permissions,
       },
-      toolProfile
+      toolProfile,
     );
 
     try {

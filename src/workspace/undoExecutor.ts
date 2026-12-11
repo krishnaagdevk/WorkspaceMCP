@@ -12,7 +12,7 @@ const MAX_DIR_SNAPSHOT_BYTES = 5 * 1024 * 1024;
 
 export async function captureDirectorySnapshot(
   fsApi: WorkspaceFilesystem,
-  relativeDirPath: string
+  relativeDirPath: string,
 ): Promise<{ deletedDirectories: string[]; deletedFiles: DeletedDirectoryFile[] } | undefined> {
   const rootAbs = await fsApi.resolveRelativePath(relativeDirPath);
   const deletedDirectories: string[] = [relativeDirPath];
@@ -62,7 +62,7 @@ export interface RevertBatchResult {
 export async function revertEditBatch(
   security: SecurityEngine,
   snapshots: EditSnapshot[],
-  authorize?: (snap: EditSnapshot, currentContent: string) => Promise<void>
+  authorize?: (snap: EditSnapshot, currentContent: string) => Promise<void>,
 ): Promise<RevertBatchResult> {
   // Pre-validate EVERY snapshot before changing anything on disk
   for (const snap of snapshots) {
@@ -73,14 +73,14 @@ export async function revertEditBatch(
       if (currentBuf !== undefined && contentSha256(currentBuf) !== snap.expectedHashAfter) {
         throw new WorkspaceMCPError(
           "FILE_CHANGED_DURING_APPROVAL",
-          `Cannot undo ${resolved.displayPath}: file was modified after the AI edit.`
+          `Cannot undo ${resolved.displayPath}: file was modified after the AI edit.`,
         );
       }
     }
     if (authorize) {
       const current =
         snap.kind !== "directory" && snap.existed && snap.previousContent !== null
-          ? (await resolved.fs.readFileIfExists(resolved.relativePath)) ?? ""
+          ? ((await resolved.fs.readFileIfExists(resolved.relativePath)) ?? "")
           : "";
       await authorize(snap, current);
     }
@@ -96,7 +96,7 @@ export async function revertEditBatch(
       if (!snap.existed) {
         if (snap.tool === "delete_directory") {
           const captured = await captureDirectorySnapshot(resolved.fs, resolved.relativePath).catch(
-            () => undefined
+            () => undefined,
           );
           await resolved.fs.deleteDirectoryRecursive(resolved.relativePath);
           if (captured) {
@@ -143,7 +143,7 @@ export async function revertEditBatch(
         summaries.push(
           removedDirs.length > 0
             ? `Removed directory ${resolved.displayPath} (from ${snap.tool})`
-            : `Directory ${resolved.displayPath} not empty or already removed`
+            : `Directory ${resolved.displayPath} not empty or already removed`,
         );
       } else {
         const dirs = snap.deletedDirectories ?? [resolved.relativePath];
@@ -169,13 +169,16 @@ export async function revertEditBatch(
           createdDirectories: dirs,
         });
         summaries.push(
-          `Restored directory ${resolved.displayPath} (${snap.deletedFiles?.length ?? 0} file(s), from ${snap.tool})`
+          `Restored directory ${resolved.displayPath} (${snap.deletedFiles?.length ?? 0} file(s), from ${snap.tool})`,
         );
       }
       continue;
     }
 
-    if (snap.existed && (snap.previousContent !== null || snap.previousContentBase64 !== undefined)) {
+    if (
+      snap.existed &&
+      (snap.previousContent !== null || snap.previousContentBase64 !== undefined)
+    ) {
       const abs = resolved.fs.absolutePathForRelative(resolved.relativePath);
       const currentBuf = await fsp.readFile(abs).catch(() => undefined);
       if (snap.expectedHashAfter && currentBuf !== undefined) {
@@ -183,7 +186,7 @@ export async function revertEditBatch(
         if (currentHash !== snap.expectedHashAfter) {
           throw new WorkspaceMCPError(
             "FILE_CHANGED_DURING_APPROVAL",
-            `Cannot undo ${resolved.displayPath}: file was modified after the AI edit.`
+            `Cannot undo ${resolved.displayPath}: file was modified after the AI edit.`,
           );
         }
       }
@@ -209,7 +212,10 @@ export async function revertEditBatch(
       inverseSnapshots.push({
         kind: "file",
         path: snap.path,
-        previousContent: currentBuf !== undefined && snap.previousContentBase64 === undefined ? currentBuf.toString("utf8") : null,
+        previousContent:
+          currentBuf !== undefined && snap.previousContentBase64 === undefined
+            ? currentBuf.toString("utf8")
+            : null,
         ...(currentBuf !== undefined && snap.previousContentBase64 !== undefined
           ? { previousContentBase64: currentBuf.toString("base64") }
           : {}),
@@ -226,7 +232,7 @@ export async function revertEditBatch(
       if (snap.expectedHashAfter && contentSha256(currentBuf) !== snap.expectedHashAfter) {
         throw new WorkspaceMCPError(
           "FILE_CHANGED_DURING_APPROVAL",
-          `Cannot undo ${resolved.displayPath}: file was modified after the AI edit.`
+          `Cannot undo ${resolved.displayPath}: file was modified after the AI edit.`,
         );
       }
       const isBinary = currentBuf.includes(0);

@@ -40,7 +40,7 @@ describe("MCP_TOOL_DEFINITIONS", () => {
         assert.match(
           configSnippet,
           new RegExp(`annotations:\\s*getToolAnnotations\\("${toolName}"\\)`),
-          `${rel}: ${toolName} must pass annotations: getToolAnnotations("${toolName}")`
+          `${rel}: ${toolName} must pass annotations: getToolAnnotations("${toolName}")`,
         );
       }
     }

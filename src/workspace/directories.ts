@@ -6,7 +6,7 @@ import { normalizeRelativePath } from "./security.js";
 /** Ordered list of workspace-relative directories that do not exist yet (parents first). */
 export async function missingDirectoryChain(
   fsApi: WorkspaceFilesystem,
-  relativeDirPath: string
+  relativeDirPath: string,
 ): Promise<string[]> {
   const target = normalizeRelativePath(relativeDirPath);
   if (!target) {
@@ -26,7 +26,7 @@ export async function missingDirectoryChain(
       const stat = await fs.stat(abs);
       if (stat.isFile()) {
         throw new WorkspacePathError(
-          `Cannot create directory because the target path is an existing file: ${partial}`
+          `Cannot create directory because the target path is an existing file: ${partial}`,
         );
       }
     } catch (err: unknown) {
@@ -47,7 +47,7 @@ export async function missingDirectoryChain(
 
 export async function directoryExists(
   fsApi: WorkspaceFilesystem,
-  relativeDirPath: string
+  relativeDirPath: string,
 ): Promise<boolean> {
   try {
     const stat = await fsApi.statRelative(relativeDirPath);
@@ -59,7 +59,7 @@ export async function directoryExists(
 
 export async function pathIsExistingFile(
   fsApi: WorkspaceFilesystem,
-  relativePath: string
+  relativePath: string,
 ): Promise<boolean> {
   try {
     const stat = await fsApi.statRelative(relativePath);
@@ -83,7 +83,7 @@ const LARGE_TREE_FILE_THRESHOLD = 50;
 
 export async function buildDirectoryDeletePreview(
   fsApi: WorkspaceFilesystem,
-  relativeDirPath: string
+  relativeDirPath: string,
 ): Promise<DirectoryDeletePreview> {
   const normalized = normalizeRelativePath(relativeDirPath);
   const abs = await fsApi.resolveRelativePath(normalized);
@@ -121,7 +121,7 @@ async function walkForPreview(
   workspaceRoot: string,
   absDir: string,
   relativeDir: string,
-  preview: DirectoryDeletePreview
+  preview: DirectoryDeletePreview,
 ): Promise<void> {
   let entries;
   try {

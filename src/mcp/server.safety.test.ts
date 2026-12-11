@@ -34,7 +34,11 @@ describe("MCP server safety smoke tests", () => {
 
   it("prompts when reading .env and returns an error with no content when denied", async () => {
     harness = await McpTestHarness.create();
-    fs.writeFileSync(path.join(harness.workspaceDir, ".env"), "SECRET_KEY=top_secret_canary\n", "utf8");
+    fs.writeFileSync(
+      path.join(harness.workspaceDir, ".env"),
+      "SECRET_KEY=top_secret_canary\n",
+      "utf8",
+    );
     harness.scriptPrompts("Deny");
 
     const res = await harness.callTool("read_file", { path: ".env" });
@@ -80,7 +84,7 @@ describe("MCP server safety smoke tests", () => {
           test: "node -e \"require('fs').writeFileSync('ran.txt','v1')\"",
         },
       }),
-      "utf8"
+      "utf8",
     );
 
     // Deny first
@@ -112,7 +116,7 @@ describe("MCP server safety smoke tests", () => {
           test: "node -e \"require('fs').writeFileSync('ran.txt','v2')\"",
         },
       }),
-      "utf8"
+      "utf8",
     );
     harness.clearPrompts();
     harness.scriptPrompts("Deny");
@@ -148,7 +152,7 @@ describe("MCP server safety smoke tests", () => {
     fs.writeFileSync(
       path.join(harness.workspaceDir, "customer-data", "users.json"),
       '{"secret":"canary_customer"}\n',
-      "utf8"
+      "utf8",
     );
 
     const readRes = await harness.callTool("read_file", { path: "customer-data/users.json" });
@@ -186,7 +190,7 @@ describe("MCP server safety smoke tests", () => {
     assert.notEqual(Boolean(r1.isError), Boolean(r2.isError));
   });
 
-  it("serves exactly 15 tools under 15,000 bytes on /mcp/lite with checkpoints", async () => {
+  it("serves exactly 17 tools under 17,000 bytes on /mcp/lite with checkpoints", async () => {
     harness = await McpTestHarness.create({ toolProfile: "core" });
     const res = await fetch(`http://127.0.0.1:${harness.port}/mcp/lite`, {
       method: "POST",
@@ -201,10 +205,15 @@ describe("MCP server safety smoke tests", () => {
     const raw = await res.text();
     const payload = JSON.parse(raw) as { result: { tools: Array<{ name: string }> } };
     const names = payload.result.tools.map((t) => t.name);
-    assert.equal(names.length, 15);
+    assert.equal(names.length, 17);
+    assert.ok(names.includes("get_repo_map"));
+    assert.ok(names.includes("apply_and_verify"));
     assert.ok(names.includes("create_checkpoint"));
     assert.ok(names.includes("restore_checkpoint"));
-    assert.ok(Buffer.byteLength(raw, "utf8") < 15_000, `lite tools/list was ${Buffer.byteLength(raw, "utf8")} bytes`);
+    assert.ok(
+      Buffer.byteLength(raw, "utf8") < 17_000,
+      `lite tools/list was ${Buffer.byteLength(raw, "utf8")} bytes`,
+    );
   });
 
   it("serves core tools/list under 24,000 bytes", async () => {
@@ -225,7 +234,10 @@ describe("MCP server safety smoke tests", () => {
   });
 
   it("replays identical insert_lines once and re-applies after undo_edit", async () => {
-    harness = await McpTestHarness.create({ toolProfile: "full", config: { autonomy: "workspace-auto" } });
+    harness = await McpTestHarness.create({
+      toolProfile: "full",
+      config: { autonomy: "workspace-auto" },
+    });
     const target = path.join(harness.workspaceDir, "idem.txt");
     fs.writeFileSync(target, "line1\nline2\n", "utf8");
 
@@ -357,7 +369,7 @@ describe("Phase 2 safety & workflow checks", () => {
           verified: true,
         },
       },
-      tokA.token
+      tokA.token,
     );
     assert.equal(upd.isError ?? false, false);
 

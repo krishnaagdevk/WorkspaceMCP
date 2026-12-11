@@ -14,8 +14,14 @@ describe("connectorPanel XSS & CSP hardening", () => {
   });
 
   it("has no inline onclick handlers or unsafe-inline script CSP in UI templates", () => {
-    const panelSrc = fs.readFileSync(path.resolve(process.cwd(), "src/ui/connectorPanel.ts"), "utf8");
-    const permSrc = fs.readFileSync(path.resolve(process.cwd(), "src/ui/permissionsViewHtml.ts"), "utf8");
+    const panelSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/ui/connectorPanel.ts"),
+      "utf8",
+    );
+    const permSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/ui/permissionsViewHtml.ts"),
+      "utf8",
+    );
     assert.equal(/\bonclick=/i.test(panelSrc), false);
     assert.equal(/\bonclick=/i.test(permSrc), false);
     assert.equal(/script-src 'unsafe-inline'/i.test(panelSrc), false);

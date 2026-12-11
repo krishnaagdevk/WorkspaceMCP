@@ -15,13 +15,7 @@ import type { WorkspaceMCPLimits } from "../config/limits.js";
 import { isLikelyBinaryBuffer, detectMimeHint } from "../filesystem/binary.js";
 
 export type FileOperation =
-  | "read"
-  | "search"
-  | "write"
-  | "create"
-  | "delete"
-  | "create_directory"
-  | "delete_directory";
+  "read" | "search" | "write" | "create" | "delete" | "create_directory" | "delete_directory";
 
 export interface PathClassification {
   sensitive: boolean;
@@ -48,7 +42,7 @@ export function getConfiguredSensitiveRules(): { askPatterns: string[]; denyPatt
 export class SecurityEngine {
   constructor(
     private readonly workspace: WorkspaceManager,
-    readonly limits: WorkspaceMCPLimits
+    readonly limits: WorkspaceMCPLimits,
   ) {}
 
   async resolveRealRelativePath(relativePath: string): Promise<string | undefined> {
@@ -58,7 +52,7 @@ export class SecurityEngine {
       const realAbs = await fs.realpath(abs).catch(() => abs);
       const rootReal = await fs.realpath(resolved.fs.root).catch(() => resolved.fs.root);
       const rel = path.relative(rootReal, realAbs);
-      if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) {
+      if (rel && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)) {
         return normalizeRelativePath(rel);
       }
       return undefined;
@@ -96,7 +90,7 @@ export class SecurityEngine {
     if (info.hardDenied) {
       throw new WorkspaceMCPError(
         "SENSITIVE_ACCESS_DENIED",
-        "This file is blocked by your WorkspaceMCP deny rules. Do not try other tools to read it."
+        "This file is blocked by your WorkspaceMCP deny rules. Do not try other tools to read it.",
       );
     }
     return info;
@@ -106,7 +100,10 @@ export class SecurityEngine {
     const picked = this.workspace.pickRootForRelative(relativePath);
     const inner = picked.relativePath;
 
-    if ((operation === "delete_directory" || operation === "delete") && isProtectedPath(inner, "delete")) {
+    if (
+      (operation === "delete_directory" || operation === "delete") &&
+      isProtectedPath(inner, "delete")
+    ) {
       throw new WorkspaceMCPError("PROTECTED_PATH", protectedPathMessage(inner));
     }
     if ((operation === "write" || operation === "create") && isProtectedPath(inner, "write")) {
@@ -126,19 +123,22 @@ export class SecurityEngine {
     const resolved = await this.resolvePath(relativePath);
     const stat = await resolved.fs.statRelative(resolved.relativePath);
     if (stat.isDirectory()) {
-      throw new WorkspaceMCPError("FILE_IS_DIRECTORY", `Path is a directory, not a file: ${resolved.displayPath}`);
+      throw new WorkspaceMCPError(
+        "FILE_IS_DIRECTORY",
+        `Path is a directory, not a file: ${resolved.displayPath}`,
+      );
     }
     if (stat.size > this.limits.maxReadFileSize) {
       throw new WorkspaceMCPError(
         "FILE_TOO_LARGE",
-        `File exceeds WorkspaceMCP's maximum readable size (${this.limits.maxReadFileSize} bytes).`
+        `File exceeds WorkspaceMCP's maximum readable size (${this.limits.maxReadFileSize} bytes).`,
       );
     }
     return { ...resolved, size: stat.size };
   }
 
   async readTextOrBinaryMetadata(
-    relativePath: string
+    relativePath: string,
   ): Promise<{ kind: "text"; content: string } | { kind: "binary"; meta: string }> {
     const validated = await this.validateRead(relativePath);
     const abs = await validated.fs.resolveRelativePath(validated.relativePath);
@@ -165,7 +165,7 @@ export class SecurityEngine {
     if (bytes > this.limits.maxWriteFileSize) {
       throw new WorkspaceMCPError(
         "FILE_TOO_LARGE",
-        `Content exceeds WorkspaceMCP's maximum writable size (${this.limits.maxWriteFileSize} bytes).`
+        `Content exceeds WorkspaceMCP's maximum writable size (${this.limits.maxWriteFileSize} bytes).`,
       );
     }
   }

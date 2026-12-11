@@ -48,7 +48,7 @@ export interface RunChecksOptions {
   runner: (
     command: string,
     cwd: string,
-    timeoutMs: number
+    timeoutMs: number,
   ) => Promise<CommandRunResult & { backgroundJobId?: string; nextStep?: string }>;
   startBackground?: (command: string, cwd: string) => { processId: string };
   beforeRun?: (selected: Array<{ name: CheckName; command: string }>) => Promise<void>;
@@ -210,13 +210,13 @@ export async function executeChecks(options: RunChecksOptions): Promise<RunCheck
     }
   }
 
-  const failedNames = stages.filter((s) => s.status === "failed" || s.status === "timed_out").map((s) => s.name);
+  const failedNames = stages
+    .filter((s) => s.status === "failed" || s.status === "timed_out")
+    .map((s) => s.name);
   lastFailedByKey.set(stateKey, failedNames);
 
   const allPassed =
-    stages.length > 0 &&
-    missing.length === 0 &&
-    stages.every((s) => s.status === "passed");
+    stages.length > 0 && missing.length === 0 && stages.every((s) => s.status === "passed");
 
   let overallStatus: RunChecksStatus;
   if (stages.length === 0) {

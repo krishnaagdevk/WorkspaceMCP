@@ -64,7 +64,10 @@ export function parseStructuredFailures(stdout: string, stderr: string): Structu
     const nodeTap = line.match(/^not ok\s+\d+\s+-\s+(.+)$/);
     if (nodeSpec || nodeTap) {
       const testName = (nodeSpec?.[1] ?? nodeTap?.[1] ?? "").trim();
-      const snippet = lines.slice(i + 1, i + 6).join(" ").trim();
+      const snippet = lines
+        .slice(i + 1, i + 6)
+        .join(" ")
+        .trim();
       pushFailure({
         test: testName,
         message: snippet || `Test failed: ${testName}`,
@@ -87,7 +90,11 @@ export function parseStructuredFailures(stdout: string, stderr: string): Structu
         column: loc ? Number(loc[3]) : undefined,
         expected: expectedLine?.replace(/^\s*Expected:\s*/i, "").trim(),
         actual: actualLine?.replace(/^\s*Received:\s*/i, "").trim(),
-        message: lines.slice(i + 1, i + 5).join(" ").trim() || testName,
+        message:
+          lines
+            .slice(i + 1, i + 5)
+            .join(" ")
+            .trim() || testName,
       });
       continue;
     }

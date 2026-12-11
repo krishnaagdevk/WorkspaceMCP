@@ -16,7 +16,7 @@ describe("detectChecks", () => {
         path.join(pkgDir, "package.json"),
         JSON.stringify({
           scripts: { typecheck: "tsc --noEmit", lint: "eslint .", test: "vitest run" },
-        })
+        }),
       );
 
       const res = await detectChecks(tmp, pkgDir);
@@ -27,7 +27,7 @@ describe("detectChecks", () => {
           ["typecheck", "pnpm run typecheck"],
           ["lint", "pnpm run lint"],
           ["test", "pnpm test"],
-        ]
+        ],
       );
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
@@ -49,13 +49,22 @@ describe("detectChecks", () => {
       await fs.writeFile(path.join(rsDir, "Cargo.toml"), '[package]\nname = "m"\n');
 
       const pyRes = await detectChecks(pyDir);
-      assert.deepEqual(pyRes.checks.map((c) => c.name), ["typecheck", "lint", "test"]);
+      assert.deepEqual(
+        pyRes.checks.map((c) => c.name),
+        ["typecheck", "lint", "test"],
+      );
 
       const goRes = await detectChecks(goDir);
-      assert.deepEqual(goRes.checks.map((c) => c.name), ["lint", "test"]);
+      assert.deepEqual(
+        goRes.checks.map((c) => c.name),
+        ["lint", "test"],
+      );
 
       const rsRes = await detectChecks(rsDir);
-      assert.deepEqual(rsRes.checks.map((c) => c.name), ["typecheck", "lint", "test"]);
+      assert.deepEqual(
+        rsRes.checks.map((c) => c.name),
+        ["typecheck", "lint", "test"],
+      );
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
     }

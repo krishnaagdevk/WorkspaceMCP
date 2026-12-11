@@ -27,8 +27,9 @@ describe("budget helpers", () => {
   });
 
   it("pages through large multi-file git diffs without gaps", () => {
-    const files = Array.from({ length: 10 }, (_, i) =>
-      `diff --git a/src/f${i}.ts b/src/f${i}.ts\n+line_${i}_${"a".repeat(400)}\n`
+    const files = Array.from(
+      { length: 10 },
+      (_, i) => `diff --git a/src/f${i}.ts b/src/f${i}.ts\n+line_${i}_${"a".repeat(400)}\n`,
     );
     const fullDiff = files.join("");
 

@@ -23,12 +23,7 @@ import type { ActivityEvent } from "../audit/activityBus.js";
 import type { McpSessionSummary } from "../mcp/server.js";
 import { readHubRegistry, type RegisteredWindowEntry } from "../hub/registry.js";
 
-export type PanelViewStep =
-  | "welcome"
-  | "setup"
-  | "running"
-  | "permissions"
-  | "context";
+export type PanelViewStep = "welcome" | "setup" | "running" | "permissions" | "context";
 
 export type PublicTunnelProvider = "ngrok" | "cloudflare";
 
@@ -73,8 +68,11 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
   private sidebarView: vscode.WebviewView | undefined;
   private updateTimer: ReturnType<typeof setTimeout> | undefined;
   private lastRenderAt = 0;
-  private cachedNgrokToken: { value: string | undefined; hasToken: boolean; expiresAt: number } | undefined;
-  private cachedProjectContext: { value: Awaited<ReturnType<ConnectionService["getProjectContext"]>>; expiresAt: number } | undefined;
+  private cachedNgrokToken:
+    { value: string | undefined; hasToken: boolean; expiresAt: number } | undefined;
+  private cachedProjectContext:
+    | { value: Awaited<ReturnType<ConnectionService["getProjectContext"]>>; expiresAt: number }
+    | undefined;
   private currentStep: PanelViewStep = "welcome";
   private context: vscode.ExtensionContext | undefined;
   private connectionService: ConnectionService | undefined;
@@ -135,9 +133,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
       }
       webviewView.webview.options = {
         enableScripts: true,
-        localResourceRoots: [
-          vscode.Uri.joinPath(this.context.extensionUri, PUBLIC_DIR),
-        ],
+        localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, PUBLIC_DIR)],
       };
       webviewView.webview.onDidReceiveMessage(
         (message: { command: string; [key: string]: unknown }) => {
@@ -154,28 +150,21 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
     })();
   }
 
-  bindContext(
-    context: vscode.ExtensionContext,
-    connectionService: ConnectionService,
-  ): void {
+  bindContext(context: vscode.ExtensionContext, connectionService: ConnectionService): void {
     this.context = context;
     this.connectionService = connectionService;
     this.permissionStoreSub?.dispose();
-    this.permissionStoreSub = connectionService
-      .getToolPermissionStore()
-      .onDidChange(() => {
-        if (this.currentStep === "permissions") {
-          this.scheduleRender(150);
-        }
-      });
+    this.permissionStoreSub = connectionService.getToolPermissionStore().onDidChange(() => {
+      if (this.currentStep === "permissions") {
+        this.scheduleRender(150);
+      }
+    });
     this.editHistorySub?.dispose();
-    this.editHistorySub = connectionService
-      .getEditHistoryStore()
-      .onDidChange(() => {
-        if (this.currentStep === "running") {
-          this.scheduleRender(350);
-        }
-      });
+    this.editHistorySub = connectionService.getEditHistoryStore().onDidChange(() => {
+      if (this.currentStep === "running") {
+        this.scheduleRender(350);
+      }
+    });
     this.activitySub?.dispose();
     this.activitySub = connectionService.getActivityBus().onDidRecord(() => {
       if (this.currentStep === "running") {
@@ -272,17 +261,11 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
       {
         enableScripts: true,
         retainContextWhenHidden: false,
-        localResourceRoots: [
-          vscode.Uri.joinPath(context.extensionUri, PUBLIC_DIR),
-        ],
+        localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, PUBLIC_DIR)],
       },
     );
 
-    this.panel.iconPath = vscode.Uri.joinPath(
-      context.extensionUri,
-      PUBLIC_DIR,
-      BRAND_ICO,
-    );
+    this.panel.iconPath = vscode.Uri.joinPath(context.extensionUri, PUBLIC_DIR, BRAND_ICO);
 
     this.panel.onDidDispose(() => {
       this.panel = undefined;
@@ -364,31 +347,18 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
       case "saveConnection": {
         const mode = message.mode === "public" ? "public" : "local";
         const ngrokAuthtoken =
-          typeof message.ngrokAuthtoken === "string"
-            ? message.ngrokAuthtoken.trim()
-            : "";
+          typeof message.ngrokAuthtoken === "string" ? message.ngrokAuthtoken.trim() : "";
         const ngrokDomain =
-          typeof message.ngrokDomain === "string"
-            ? message.ngrokDomain.trim()
-            : "";
+          typeof message.ngrokDomain === "string" ? message.ngrokDomain.trim() : "";
 
         const config = vscode.workspace.getConfiguration("workspacemcp");
 
         // Save connection mode preference
-        await config.update(
-          "ngrok.enabled",
-          mode === "public",
-          vscode.ConfigurationTarget.Global,
-        );
+        await config.update("ngrok.enabled", mode === "public", vscode.ConfigurationTarget.Global);
 
-        const publicProvider =
-          message.publicProvider === "cloudflare" ? "cloudflare" : "ngrok";
+        const publicProvider = message.publicProvider === "cloudflare" ? "cloudflare" : "ngrok";
         if (mode === "public") {
-          await config.update(
-            "public.provider",
-            publicProvider,
-            vscode.ConfigurationTarget.Global,
-          );
+          await config.update("public.provider", publicProvider, vscode.ConfigurationTarget.Global);
         }
 
         // Save ngrok credentials securely if provided
@@ -398,18 +368,11 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
 
         // Save static domain if provided
         if (ngrokDomain !== undefined) {
-          await config.update(
-            "ngrok.domain",
-            ngrokDomain,
-            vscode.ConfigurationTarget.Global,
-          );
+          await config.update("ngrok.domain", ngrokDomain, vscode.ConfigurationTarget.Global);
         }
 
         // Mark setup complete
-        await this.context.globalState.update(
-          "workspacemcp.hasCompletedSetup",
-          true,
-        );
+        await this.context.globalState.update("workspacemcp.hasCompletedSetup", true);
 
         // Switch to running view and start/restart connection
         this.currentStep = "running";
@@ -442,7 +405,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
         const { approved, remainingHighRisk } = PermissionManager.approveAllSafePending();
         if (remainingHighRisk > 0) {
           void vscode.window.showInformationMessage(
-            `Approved ${approved} edits. ${remainingHighRisk} high-risk requests still need your decision.`
+            `Approved ${approved} edits. ${remainingHighRisk} high-risk requests still need your decision.`,
           );
         }
         this.update();
@@ -475,14 +438,6 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
 
       case "exportKimiPlugin":
         await this.connectionService.exportKimiPlugin();
-        break;
-
-      case "createNamedToken":
-        await vscode.commands.executeCommand("workspacemcp.createNamedToken");
-        break;
-
-      case "revokeNamedToken":
-        await vscode.commands.executeCommand("workspacemcp.revokeNamedToken");
         break;
 
       case "rotateProjectToken":
@@ -532,38 +487,25 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
         break;
 
       case "saveProjectContext": {
-        const todosRaw =
-          typeof message.todosText === "string" ? message.todosText : "";
+        const todosRaw = typeof message.todosText === "string" ? message.todosText : "";
         const todos = todosRaw
           .split(/\r?\n/)
           .map((line) => line.trim())
           .filter(Boolean);
         const taskStatusRaw = message.taskStatus;
         const taskStatus =
-          taskStatusRaw === "pending" ||
-          taskStatusRaw === "in_progress" ||
-          taskStatusRaw === "done"
+          taskStatusRaw === "pending" || taskStatusRaw === "in_progress" || taskStatusRaw === "done"
             ? taskStatusRaw
             : undefined;
         await this.connectionService.updateProjectContextFromUi({
           projectSummary:
-            typeof message.projectSummary === "string"
-              ? message.projectSummary.trim()
-              : "",
+            typeof message.projectSummary === "string" ? message.projectSummary.trim() : "",
           currentObjective:
-            typeof message.currentObjective === "string"
-              ? message.currentObjective.trim()
-              : "",
-          activeTask:
-            typeof message.activeTask === "string"
-              ? message.activeTask.trim()
-              : "",
+            typeof message.currentObjective === "string" ? message.currentObjective.trim() : "",
+          activeTask: typeof message.activeTask === "string" ? message.activeTask.trim() : "",
           taskStatus,
           todos,
-          conventions:
-            typeof message.conventions === "string"
-              ? message.conventions.trim()
-              : "",
+          conventions: typeof message.conventions === "string" ? message.conventions.trim() : "",
         });
         vscode.window.showInformationMessage("Saved shared project context.");
         await this.renderHtml();
@@ -607,6 +549,14 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
         await vscode.commands.executeCommand("workspacemcp.copyAuthToken");
         break;
 
+      case "manageTokens":
+        await vscode.commands.executeCommand("workspacemcp.manageTokens");
+        break;
+
+      case "setupWizard":
+        await vscode.commands.executeCommand("workspacemcp.setupWizard");
+        break;
+
       case "viewAuditLog":
         await vscode.commands.executeCommand("workspacemcp.viewAuditLog");
         break;
@@ -639,7 +589,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
           const list = await listCheckpoints(root, 20);
           if (list.length === 0) {
             vscode.window.showInformationMessage(
-              "No checkpoints yet. Ask your AI to create one before big changes, or create one now."
+              "No checkpoints yet. Ask your AI to create one before big changes, or create one now.",
             );
             break;
           }
@@ -649,7 +599,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
               description: `${c.id} · ${new Date(c.timestamp).toLocaleTimeString()}`,
               ckpt: c,
             })),
-            { placeHolder: "Go back to a checkpoint" }
+            { placeHolder: "Go back to a checkpoint" },
           );
           if (!picked) break;
           const preview = await previewRestoreCheckpoint(root, picked.ckpt.id);
@@ -658,7 +608,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
             `Go back to ${picked.ckpt.label}? ${changedCount} files change and ${preview.removed.length} newer files are removed. We save the current state first.`,
             { modal: true },
             "Restore",
-            "Cancel"
+            "Cancel",
           );
           if (confirm === "Restore") {
             await restoreCheckpoint(root, picked.ckpt.id);
@@ -681,9 +631,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
         const level = message.level as ToolPermissionLevel;
         if (
           tool &&
-          (level === "always_allow" ||
-            level === "needs_approval" ||
-            level === "blocked")
+          (level === "always_allow" || level === "needs_approval" || level === "blocked")
         ) {
           this.connectionService.getToolPermissionStore().setLevel(tool, level);
           await this.renderHtml();
@@ -740,11 +688,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
 
         if (input !== undefined) {
           const newPort = input.trim() === "" ? 0 : parseInt(input.trim(), 10);
-          await config.update(
-            "mcp.port",
-            newPort,
-            vscode.ConfigurationTarget.Global,
-          );
+          await config.update("mcp.port", newPort, vscode.ConfigurationTarget.Global);
           await this.connectionService.restart();
           await this.renderHtml();
         }
@@ -764,10 +708,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
     const state = this.connectionService.getPanelState();
     const config = vscode.workspace.getConfiguration("workspacemcp");
     const ngrokEnabled = config.get<boolean>("ngrok.enabled", false);
-    const publicProvider = config.get<PublicTunnelProvider>(
-      "public.provider",
-      "ngrok",
-    );
+    const publicProvider = config.get<PublicTunnelProvider>("public.provider", "ngrok");
     const ngrokDomain = config.get<string>("ngrok.domain", "");
     const now = Date.now();
     let resolvedNgrokToken: string | undefined;
@@ -780,9 +721,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
         this.context,
         config.get<string>("ngrok.authtoken", ""),
       );
-      hasNgrokToken =
-        Boolean(resolvedNgrokToken) ||
-        (await hasNgrokAuthtokenSecure(this.context));
+      hasNgrokToken = Boolean(resolvedNgrokToken) || (await hasNgrokAuthtokenSecure(this.context));
       this.cachedNgrokToken = {
         value: resolvedNgrokToken,
         hasToken: hasNgrokToken,
@@ -810,9 +749,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
     const hubRegistry = await readHubRegistry().catch(() => ({ version: 1 as const, windows: {} }));
     const openProjects = Object.values(hubRegistry.windows);
 
-    const permissionLevels = this.connectionService
-      .getToolPermissionStore()
-      .snapshot();
+    const permissionLevels = this.connectionService.getToolPermissionStore().snapshot();
 
     const baseData = {
       step: this.currentStep,
@@ -823,8 +760,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
       lockedProjectUrl: state.lockedProjectUrl,
       endpointUrl: state.publicUrl,
       localPort: state.localPort,
-      connectionMode:
-        state.connectionMode ?? (ngrokEnabled ? "public" : "local"),
+      connectionMode: state.connectionMode ?? (ngrokEnabled ? "public" : "local"),
       publicProvider: state.publicProvider ?? publicProvider,
       projectSlug: state.projectSlug,
       projectExposed: state.projectExposed ?? true,
@@ -851,9 +787,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
 
     for (const webview of this.getActiveWebviews()) {
       const logoUri = webview
-        .asWebviewUri(
-          vscode.Uri.joinPath(this.context.extensionUri, PUBLIC_DIR, BRAND_PNG),
-        )
+        .asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, PUBLIC_DIR, BRAND_PNG))
         .toString();
       webview.html = this.generateHtml({
         ...baseData,
@@ -1668,6 +1602,133 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
     .perm-level-btn:hover:not(.active) {
       background: var(--vscode-list-hoverBackground);
     }
+    /* Tabbed Running Dashboard */
+    .sticky-top {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+      padding: 4px 0 8px 0;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.22));
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 11px;
+      line-height: 1.2;
+      border-radius: 4px;
+      background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.16));
+      color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+      border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.25));
+      cursor: pointer;
+    }
+    .icon-btn:hover:not(:disabled) {
+      background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, 0.26));
+    }
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-top: 8px;
+      padding: 3px;
+      border-radius: 6px;
+      background: var(--vscode-input-background, rgba(128, 128, 128, 0.12));
+      border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.2));
+    }
+    .tab-btn {
+      width: 100%;
+      padding: 5px 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--vscode-descriptionForeground);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .tab-btn:hover {
+      color: var(--vscode-foreground);
+      background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.12));
+    }
+    .tab-btn.active {
+      background: var(--vscode-button-background, #0078d4);
+      color: var(--vscode-button-foreground, #ffffff);
+      font-weight: 600;
+    }
+    .tab-badge {
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      color: inherit;
+    }
+    .tab-badge--warn {
+      background: #f59e0b;
+      color: #111827;
+      font-weight: 700;
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+    .mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border-radius: 6px;
+      border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.22));
+      background: var(--vscode-editor-background);
+      font-size: 12px;
+    }
+    .client-select {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid var(--vscode-dropdown-border, var(--vscode-input-border, rgba(128, 128, 128, 0.35)));
+      background: var(--vscode-dropdown-background, var(--vscode-input-background));
+      color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground));
+      margin-bottom: 8px;
+    }
+    .client-pane {
+      display: none;
+    }
+    .client-pane.active {
+      display: block;
+    }
+    .compact-details {
+      border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.22));
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      background: var(--vscode-editor-background);
+    }
+    .compact-details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--vscode-foreground);
+    }
+    @media (min-width: 720px) {
+      .wrapper {
+        max-width: 920px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1790,13 +1851,54 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
 
     syncPublicSections();
 
+    // Tab & Client Picker state persistence across webview re-renders
+    const savedUiState = (typeof vscode.getState === "function" && vscode.getState()) || {};
+    let activeTab = savedUiState.activeTab || "connect";
+    let activeClient = savedUiState.activeClient || "gemini-web";
+
+    function persistUiState() {
+      if (typeof vscode.setState === "function") {
+        vscode.setState({ activeTab, activeClient });
+      }
+    }
+
+    function selectTab(tab) {
+      const valid = ["connect", "projects", "security"];
+      if (!valid.includes(tab)) return;
+      activeTab = tab;
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        const isMatch = btn.dataset.tab === tab;
+        btn.classList.toggle("active", isMatch);
+        btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+      });
+      document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
+        panel.classList.toggle("active", panel.dataset.tabPanel === tab);
+      });
+      persistUiState();
+    }
+
+    function selectClient(client) {
+      activeClient = client;
+      const sel = document.getElementById("clientSelect");
+      if (sel && sel.value !== client) sel.value = client;
+      document.querySelectorAll("[data-client-pane]").forEach((pane) => {
+        pane.classList.toggle("active", pane.dataset.clientPane === client);
+      });
+      persistUiState();
+    }
+
+    selectTab(activeTab);
+    selectClient(activeClient);
+
     // Delegated click and input handlers (no inline onclick/oninput)
     document.addEventListener("click", (e) => {
       const el = e.target && e.target.closest ? e.target.closest("[data-action]") : null;
       if (!el) return;
       const action = el.dataset.action;
       if (!action) return;
-      if (action === "goToStep") {
+      if (action === "switchTab") {
+        selectTab(el.dataset.tab);
+      } else if (action === "goToStep") {
         post("goToStep", { step: el.dataset.step });
       } else if (action === "resolveApproval") {
         post("resolveApproval", { id: el.dataset.id, decision: el.dataset.decision });
@@ -1819,6 +1921,13 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
         });
       } else {
         post(action);
+      }
+    });
+
+    document.addEventListener("change", (e) => {
+      const el = e.target;
+      if (el && el.id === "clientSelect") {
+        selectClient(el.value);
       }
     });
 
@@ -1883,10 +1992,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
       case "setup":
         return this.renderSetupView(data);
       case "permissions":
-        return renderPermissionsScreenBody(
-          data.permissionLevels,
-          data.turboMode,
-        );
+        return renderPermissionsScreenBody(data.permissionLevels, data.turboMode);
       case "context":
         return this.renderContextView(data.projectContext);
       case "running":
@@ -2142,7 +2248,6 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
       projectExposed = true,
       hasProjectToken,
       hubEnabled,
-      routeRootToFocusedWindow,
       openProjects = [],
       ngrokDomain,
       turboMode,
@@ -2197,23 +2302,39 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
           ? "status-pill--error"
           : "status-pill--stopped";
 
+    const pendingApprovals = PermissionManager.listPendingApprovals();
+    const projectCount = hubEnabled ? openProjects.length : 0;
+
     return `
-      <div class="header-row with-status">
-        <div class="brand-title">
-          ${brandLogoImgMarkup(data.logoUri)}
-          <h1>WorkspaceMCP</h1>
+      <div class="sticky-top">
+        <div class="header-row with-status">
+          <div class="brand-title">
+            ${brandLogoImgMarkup(data.logoUri)}
+            <h1>WorkspaceMCP</h1>
+          </div>
+          <div class="header-actions">
+            <span class="status-pill ${pillClass}" aria-live="polite" aria-label="Status: ${statusText}"><span class="status-dot ${statusClass}"></span><span class="status-text">${statusText}</span></span>
+            ${
+              mcpRunning
+                ? `<button class="icon-btn" data-action="restart" title="Restart">↻</button>
+                   <button class="icon-btn" data-action="stop" title="Stop">■</button>`
+                : `<button class="primary" style="width:auto;padding:4px 10px;font-size:11px;" data-action="start">Start</button>`
+            }
+          </div>
         </div>
-        <span class="status-pill ${pillClass}" aria-live="polite" aria-label="Status: ${statusText}"><span class="status-dot ${statusClass}"></span><span class="status-text">${statusText}</span></span>
+        <div class="tab-bar" role="tablist" aria-label="WorkspaceMCP sections">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-action="switchTab" data-tab="connect">Connect</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-action="switchTab" data-tab="projects">Projects${projectCount > 0 ? `<span class="tab-badge">${projectCount}</span>` : ""}</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-action="switchTab" data-tab="security">Security${pendingApprovals.length > 0 ? `<span class="tab-badge tab-badge--warn">${pendingApprovals.length}</span>` : ""}</button>
+        </div>
       </div>
-      <hr class="dashboard-divider" />
 
       ${(() => {
-        const pendingApprovals = PermissionManager.listPendingApprovals();
         if (pendingApprovals.length === 0) {
           return "";
         }
         return `
-        <div class="alert alert-warn" aria-live="polite" style="margin-bottom: 12px;">
+        <div class="alert alert-warn" aria-live="polite" style="margin-bottom: 10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong>Approvals Waiting (${pendingApprovals.length})</strong>
             <button class="primary" data-action="approveAllPending">Approve all safe edits</button>
@@ -2262,8 +2383,7 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
                 : ""
             }
             ${
-              friendlyError.type === "ngrok" ||
-              friendlyError.type === "cloudflare"
+              friendlyError.type === "ngrok" || friendlyError.type === "cloudflare"
                 ? `<button class="secondary" data-action="openSettings">Check Settings</button>`
                 : ""
             }
@@ -2283,242 +2403,237 @@ export class ConnectorPanel implements vscode.WebviewViewProvider {
       `
           : ""
       }
-      <div class="info-list">
-        <div class="info-item">
-          <span class="info-label">Workspace</span>
-          <span class="info-value mono">${escapeHtml(workspaceName)}</span>
-        </div>
-        ${
-          hubEnabled && projectSlug
-            ? `<div class="info-item">
-          <span class="info-label">Project Route</span>
-          <span class="info-value mono">/p/${escapeHtml(projectSlug)}/mcp</span>
-        </div>`
-            : ""
-        }
-        <div class="info-item">
-          <span class="info-label">Connection</span>
-          <span class="info-value">${escapeHtml(modeLabel)}</span>
-        </div>
-        <div class="info-item">
-          <span class="info-label">Turbo Mode</span>
-          <span class="info-value">${
-            turboMode
-              ? `<span class="turbo-pill-on"> ACTIVE</span>`
-              : `<span class="turbo-pill-off">Off (prompts active)</span>`
-          }</span>
-        </div>
-        <div class="info-item">
-          <span class="info-label">Sessions</span>
-          <span class="info-value">${connectedSessions.length} active</span>
-        </div>
-      </div>
 
-      <div class="endpoint-card">
-        <div class="section-title">Single Connector URL (All Projects)</div>
-        <div class="endpoint-box${endpointMuted ? " muted" : ""}">${escapeHtml(displayEndpoint)}</div>
-        ${
-          hubEnabled && projectSlug
-            ? `<div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
-                <span class="helper-text" style="margin:0;">This project: <code>${escapeHtml(projectSlug)}</code> (${projectExposed ? "exposed" : "hidden"})</span>
-                <button class="secondary" style="padding:3px 8px; font-size:11px;" data-action="toggleProjectExposure">${projectExposed ? "Hide from Hub" : "Expose to Hub"}</button>
-                <button class="secondary" style="padding:3px 8px; font-size:11px;" data-action="openWorktree">+ Worktree</button>
-              </div>`
-            : ""
-        }
-        ${
-          hubEnabled && openProjects.length > 0
-            ? `<div style="margin-bottom:10px; padding:8px; border:1px solid var(--vscode-panel-border); border-radius:6px;">
-                <div class="section-title" style="margin-bottom:6px;">Open Projects (${openProjects.length})</div>
-                ${openProjects
-                  .map(
-                    (p) =>
-                      `<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:2px 0;">
-                        <span>${p.exposed ? "🟢" : "⚪"} <strong>${escapeHtml(p.name)}</strong> <code style="opacity:0.8;">${escapeHtml(p.slug)}</code>${p.branch ? ` <span style="opacity:0.7;">(${escapeHtml(p.branch)}${p.dirty ? "*" : ""})</span>` : ""}</span>
-                      </div>`
-                  )
-                  .join("")}
-              </div>`
-            : ""
-        }
-        ${
-          lockedProjectUrl
-            ? `<details style="margin-bottom:10px;">
-                <summary class="helper-text" style="cursor:pointer;">Advanced: Locked Project URL</summary>
-                <div class="endpoint-box muted" style="margin-top:6px; font-size:11px;">${escapeHtml(lockedProjectUrl)}</div>
-              </details>`
-            : ""
-        }
-        ${
-          connectionMode === "public" &&
-          publicProvider === "ngrok" &&
-          !ngrokDomain?.trim()
-            ? `<p class="helper-text" style="margin: -4px 0 10px 0;">💡 <strong>URL changes on restart?</strong> Claim 1 free permanent domain at <a href="https://dashboard.ngrok.com/domains" target="_blank" rel="noopener noreferrer" style="color: var(--vscode-textLink-foreground, #60a5fa);">dashboard.ngrok.com/domains</a> and add it in <strong>Configure Connection → Static Domain</strong>.</p>`
-            : ""
-        }
-        <div class="btn-grid-2x2">
-          <button class="primary" data-action="copyEndpoint" title="Copy MCP Endpoint" ${!endpointUrl ? "disabled" : ""}>
-            <span class="btn-icon" aria-hidden="true">⎘</span> Copy Endpoint
-          </button>
-          <button class="primary" data-action="copySetupPrompt" title="Copy starter prompt (contains no token)" ${!endpointUrl ? "disabled" : ""}>
-            Copy starter prompt
-          </button>
-          <button class="secondary" data-action="copyAuthenticatedEndpoint" title="Copy MCP Endpoint with Token (Claude / ChatGPT)" ${!endpointUrl ? "disabled" : ""}>
-            Copy for Claude
-          </button>
-          <button class="secondary" data-action="copyAuthToken" title="Copy Auth Token (for Gemini Web OAuth)" ${!endpointUrl ? "disabled" : ""}>
-            Copy Auth Token
-          </button>
-          <button class="secondary" data-action="rotateProjectToken" title="Generate or rotate a dedicated token isolated to this project" ${!endpointUrl ? "disabled" : ""}>
-            ${hasProjectToken ? "Rotate Project Token" : "Project Token"}
-          </button>
-          <button class="secondary" data-action="copyGeminiConfig" title="Copy MCP Config (~/.gemini/settings.json)" ${!endpointUrl ? "disabled" : ""}>
-            Copy Gemini CLI
-          </button>
+      <div class="tab-panel active" data-tab-panel="connect">
+        <div class="mode-bar">
+          <div>
+            <span class="info-label">Mode:</span>
+            <strong>${escapeHtml(modeLabel)}</strong>
+            <span class="helper-text" style="margin:0 0 0 6px;">· ${connectedSessions.length} session${connectedSessions.length === 1 ? "" : "s"}</span>
+          </div>
+          <button class="secondary" style="width:auto;padding:4px 8px;font-size:11px;" data-action="goToStep" data-step="setup">Switch Mode</button>
         </div>
-        <div class="section-title" style="margin-top: 12px;">One-Click Client Configs</div>
-        <div class="btn-grid-2x2">
-          <button class="secondary" data-action="copyClaudeCodeConfig" title="Copy Claude Code config (.mcp.json)" ${!endpointUrl ? "disabled" : ""}>
-            Claude Code (.mcp.json)
-          </button>
-          <button class="secondary" data-action="copyCursorConfig" title="Copy Cursor config (.cursor/mcp.json)" ${!endpointUrl ? "disabled" : ""}>
-            Cursor (.cursor/mcp.json)
-          </button>
-          <button class="secondary" data-action="copyVsCodeConfig" title="Copy VS Code config (.vscode/mcp.json)" ${!endpointUrl ? "disabled" : ""}>
-            VS Code (.vscode/mcp.json)
-          </button>
-          <button class="secondary" data-action="copyCodexConfig" title="Copy Codex config (~/.codex/config.toml)" ${!endpointUrl ? "disabled" : ""}>
-            Codex (config.toml)
-          </button>
-          <button class="secondary" data-action="copyKimiConfig" title="Copy Kimi CLI config (~/.kimi/mcp.json)" ${!endpointUrl ? "disabled" : ""}>
-            Kimi CLI (mcp.json)
-          </button>
-          <button class="secondary" data-action="exportKimiPlugin" title="Export ready-to-upload Kimi Plugin (.kplugin) with your live endpoint" ${!endpointUrl ? "disabled" : ""}>
-            Kimi Plugin (.kplugin)
-          </button>
-        </div>
-        <div class="section-title" style="margin-top: 12px;">Per-Client Named Tokens</div>
-        <div class="btn-grid-2x2">
-          <button class="secondary" data-action="createNamedToken" title="Generate a dedicated token for a specific AI client">
-            + Create Client Token
-          </button>
-          <button class="secondary" data-action="revokeNamedToken" title="Revoke a previously created per-client token">
-            Revoke Client Token
-          </button>
-        </div>
-        <div class="guide-box">
-          <div class="guide-title">How to connect your AI client</div>
-          <ol class="guide-steps">
-            <li><strong>Gemini Web:</strong> <em>Connectors → + Custom → Connect to an MCP server</em> → paste <strong>Copy Endpoint</strong>, leave Client ID &amp; Secret empty → <strong>Next</strong> → paste <strong>Copy Auth Token</strong>.</li>
-            <li><strong>Claude / ChatGPT / Grok:</strong> Add a remote MCP connector with <strong>No sign-in</strong> and paste <strong>Copy for Claude</strong> (or use <code>Authorization: Bearer &lt;token&gt;</code>).</li>
-            <li><strong>Kimi (Web &amp; CLI):</strong> Click <strong>Kimi Plugin (.kplugin)</strong> to export a ready-to-upload <code>vscode-workspacemcp.kplugin</code> bundle with your live endpoint, or click <strong>Kimi CLI (mcp.json)</strong> and paste into <code>~/.kimi/mcp.json</code>.</li>
-            <li><strong>IDE &amp; CLI clients:</strong> Use the one-click config buttons above for <strong>Gemini CLI</strong>, <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>VS Code</strong>, <strong>Codex</strong>, or <strong>Kimi CLI</strong>.</li>
-          </ol>
-          <p class="helper-text" style="margin-top: 8px;">Visit <a href="https://workspacemcp.widgetkraft.com/" target="_blank" rel="noopener noreferrer">WorkspaceMCP</a> for more info.</p>
-        </div>
-      </div>
 
-      <div class="endpoint-card">
-        <div class="section-title">AI Handoff &amp; Shared Context</div>
-        <p class="helper-text" style="margin: 0 0 8px 0;">
-          Switching from Claude to Grok, Gemini, or ChatGPT? Copy a 1-click handoff prompt with your active task, decisions, and touched files.
-        </p>
-        <div class="info-list" style="margin-bottom: 10px;">
-          <div class="info-item">
-            <span class="info-label">Active Task</span>
-            <span class="info-value">${escapeHtml(projectContext.activeTask?.trim() || projectContext.currentObjective?.trim() || "Not set yet")}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Tracked</span>
-            <span class="info-value">${projectContext.recentFiles?.length ?? 0} recent file(s) · ${projectContext.todos.length} TODO(s) · ${projectContext.decisions.length} decision(s)</span>
-          </div>
+        <div class="endpoint-card">
+          <div class="section-title">Connector URL</div>
+          <div class="endpoint-box${endpointMuted ? " muted" : ""}">${escapeHtml(displayEndpoint)}</div>
           ${
-            projectContext.updatedBy
-              ? `<div class="info-item"><span class="info-label">Updated By</span><span class="info-value">${escapeHtml(projectContext.updatedBy)}</span></div>`
+            connectionMode === "public" && publicProvider === "ngrok" && !ngrokDomain?.trim()
+              ? `<p class="helper-text" style="margin: -4px 0 8px 0;">💡 Want a permanent URL? Claim a free domain at <a href="https://dashboard.ngrok.com/domains" target="_blank" rel="noopener noreferrer" style="color: var(--vscode-textLink-foreground, #60a5fa);">dashboard.ngrok.com/domains</a> and set it in <strong>Switch Mode → Static Domain</strong>.</p>`
               : ""
           }
+          <div class="btn-grid-2x2">
+            <button class="primary" data-action="copyEndpoint" title="Copy MCP Endpoint" ${!endpointUrl ? "disabled" : ""}>
+              <span class="btn-icon" aria-hidden="true">⎘</span> Copy Endpoint
+            </button>
+            <button class="primary" data-action="copyAuthenticatedEndpoint" title="Copy MCP Endpoint with Auth Token" ${!endpointUrl ? "disabled" : ""}>
+              Copy URL + Token
+            </button>
+            <button class="secondary" data-action="copyAuthToken" title="Copy Auth Token only" ${!endpointUrl ? "disabled" : ""}>
+              Copy Auth Token
+            </button>
+            <button class="secondary" data-action="copySetupPrompt" title="Copy starter prompt (contains no token)" ${!endpointUrl ? "disabled" : ""}>
+              Starter Prompt
+            </button>
+          </div>
         </div>
-        <div class="btn-grid-2x2">
-          <button class="primary" data-action="copyHandoffPrompt" title="Copy ready-to-paste handoff prompt for another AI client">
-             Copy Handoff Prompt
-          </button>
-          <button class="secondary" data-action="openContext" title="View or edit shared project context">
-             View / Edit Context
-          </button>
-        </div>
-      </div>
 
-      <div class="endpoint-card">
-        <div class="header-row" style="margin-bottom: 6px;">
-          <div class="section-title" style="margin: 0;">Live Activity (${recentActivity.length})</div>
-          ${
-            recentActivity.length > 0
-              ? `<button class="secondary" style="padding: 3px 8px; font-size: 11px;" data-action="clearActivity">Clear</button>`
-              : ""
-          }
-        </div>
-        ${
-          recentActivity.length === 0
-            ? `<p class="helper-text" style="margin: 0;">No tool calls yet in this session.</p>`
-            : `<ul class="guide-steps" style="margin: 0; padding-left: 16px;">
-                ${recentActivity
-                  .slice(0, 6)
-                  .map(
-                    (ev) =>
-                      `<li><code>${escapeHtml(ev.tool)}</code> · <strong>${escapeHtml(ev.status)}</strong> <span class="helper-text">(${escapeHtml(ev.client)}, ${ev.durationMs}ms${ev.path ? `, ${escapeHtml(ev.path)}` : ""})</span></li>`,
-                  )
-                  .join("")}
-              </ul>`
-        }
-      </div>
+        <div class="endpoint-card">
+          <div class="section-title">Connect AI Client</div>
+          <button class="primary" style="width:100%;margin-bottom:8px;" data-action="setupWizard">
+            Connect an AI client… (guided)
+          </button>
+          <select id="clientSelect" class="client-select" aria-label="Select AI client">
+            <option value="gemini-web">Auth Token</option>
+            <option value="claude-web">Claude / ChatGPT / Grok (Web)</option>
+            <option value="gemini-cli">Gemini</option>
+            <option value="claude-code">Claude Code (.mcp.json)</option>
+            <option value="cursor">Cursor (.cursor/mcp.json)</option>
+            <option value="vscode">VS Code (.vscode/mcp.json)</option>
+            <option value="codex">Codex (~/.codex/config.toml)</option>
+            <option value="kimi">Kimi (Web &amp; CLI)</option>
+          </select>
 
-      <div class="activity-card" style="margin-top:10px;">
-        <div class="section-title">Safety net</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          <button class="secondary" data-action="undoLastEdit" title="${escapeHtml(undoTitle)}" ${!lastEditedFile ? "disabled" : ""}>Undo last change</button>
-          <button class="secondary" data-action="redoLastEdit" title="${escapeHtml(redoTitle)}" ${!lastRedoableFile ? "disabled" : ""}>Redo</button>
-          <button class="secondary" data-action="showFileHistory">See this file's history</button>
-          <button class="secondary" data-action="createCheckpointUi">Create checkpoint</button>
-          <button class="secondary" data-action="restoreCheckpointUi">Go back to a checkpoint</button>
+          <div class="client-pane active" data-client-pane="gemini-web">
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyAuthToken" ${!endpointUrl ? "disabled" : ""}>Copy Auth Token</button>
+            <p class="helper-text" style="margin:0;">Requires <strong>Public</strong> mode. In Gemini: <em>Connectors → + Custom</em> → paste <strong>Copy Endpoint</strong>, leave Client ID &amp; Secret empty → <strong>Next</strong> → paste <strong>Auth Token</strong>.</p>
+          </div>
+
+          <div class="client-pane" data-client-pane="claude-web">
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyAuthenticatedEndpoint" ${!endpointUrl ? "disabled" : ""}>Copy URL with Token</button>
+            <p class="helper-text" style="margin:0;">Requires <strong>Public</strong> mode. Add a remote MCP connector with <strong>No sign-in</strong> and paste the URL with token.</p>
+          </div>
+
+          <div class="client-pane" data-client-pane="gemini-cli">
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyGeminiConfig" ${!endpointUrl ? "disabled" : ""}>Copy Gemini CLI Config</button>
+            <p class="helper-text" style="margin:0;">Paste into <code>~/.gemini/settings.json</code> (works with Localhost or Public).</p>
+          </div>
+
+          <div class="client-pane" data-client-pane="claude-code">
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyClaudeCodeConfig" ${!endpointUrl ? "disabled" : ""}>Copy .mcp.json</button>
+            <p class="helper-text" style="margin:0;">Paste into <code>.mcp.json</code> in your workspace root.</p>
+          </div>
+
+          <div class="client-pane" data-client-pane="cursor">
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyCursorConfig" ${!endpointUrl ? "disabled" : ""}>Copy .cursor/mcp.json</button>
+            <p class="helper-text" style="margin:0;">Paste into <code>.cursor/mcp.json</code> in your workspace.</p>
+          </div>
+
+          <div class="client-pane" data-client-pane="vscode">
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyVsCodeConfig" ${!endpointUrl ? "disabled" : ""}>Copy .vscode/mcp.json</button>
+            <p class="helper-text" style="margin:0;">Paste into <code>.vscode/mcp.json</code> in your workspace.</p>
+          </div>
+
+          <div class="client-pane" data-client-pane="codex">
+            <button class="primary" style="width:100%;margin-bottom:8px;" data-action="copyCodexConfig" ${!endpointUrl ? "disabled" : ""}>Copy config.toml</button>
+            <p class="helper-text" style="margin:0;">Paste into <code>~/.codex/config.toml</code>.</p>
+          </div>
+
+          <div class="client-pane" data-client-pane="kimi">
+            <div class="btn-grid-2x2" style="margin-bottom:8px;">
+              <button class="primary" data-action="exportKimiPlugin" ${!endpointUrl ? "disabled" : ""}>Kimi Plugin (.kplugin)</button>
+              <button class="secondary" data-action="copyKimiConfig" ${!endpointUrl ? "disabled" : ""}>Kimi CLI (mcp.json)</button>
+            </div>
+            <p class="helper-text" style="margin:0;">Upload <code>.kplugin</code> to Kimi Web, or paste <code>mcp.json</code> into <code>~/.kimi/mcp.json</code>.</p>
+          </div>
         </div>
-        <details style="margin-top:8px;">
-          <summary style="font-size:11px;cursor:pointer;">What your AI chat can and cannot do</summary>
-          <ul style="font-size:11px;margin:6px 0 0 16px;padding:0;">
-            <li>What your AI chat can do: read and edit files in this folder, and run commands you approve.</li>
-            <li>What it cannot do without asking: delete, open secret files, run new commands.</li>
-            <li>Remember: a command you approve runs on your computer and can reach anything you can.</li>
-          </ul>
+
+        <details class="compact-details">
+          <summary>AI Handoff &amp; Shared Context</summary>
+          <p class="helper-text" style="margin: 6px 0 8px 0;">
+            ${escapeHtml(projectContext.activeTask?.trim() || projectContext.currentObjective?.trim() || "No active task set")} · ${projectContext.recentFiles?.length ?? 0} file(s) · ${projectContext.todos.length} TODO(s)
+          </p>
+          <div class="btn-grid-2x2">
+            <button class="primary" data-action="copyHandoffPrompt">Copy Handoff</button>
+            <button class="secondary" data-action="openContext">Edit Context</button>
+          </div>
         </details>
       </div>
 
-      ${
-        mcpRunning
-          ? `
-        <div class="control-grid">
-          <button class="${turboMode ? "primary" : "secondary"}" data-action="toggleTurboMode">Turbo Mode: ${turboMode ? "ON" : "OFF"}</button>
-          <button class="secondary" data-action="testConnection"> Test Connection</button>
-          <button class="secondary" data-action="viewAuditLog">View Audit Log</button>
-          <button class="secondary" data-action="copyAgentInstructions">Copy instructions for…</button>
-          <button class="secondary" data-action="continueInAnotherChat">Continue in another chat</button>
-          <button class="secondary" data-action="openPermissions">Configure Permissions</button>
-          <button class="secondary" data-action="openSettings">Open Settings</button>
-          <button class="secondary" data-action="goToStep" data-step="setup">Configure Connection</button>
-          <button class="secondary" data-action="restart"><span class="btn-icon" aria-hidden="true">↻</span> Restart</button>
-          <button class="secondary" data-action="stop"><span class="btn-icon" aria-hidden="true">■</span> Stop</button>
+      <div class="tab-panel" data-tab-panel="projects">
+        <div class="info-list">
+          <div class="info-item">
+            <span class="info-label">Workspace</span>
+            <span class="info-value mono">${escapeHtml(workspaceName)}</span>
+          </div>
+          ${
+            hubEnabled && projectSlug
+              ? `<div class="info-item">
+            <span class="info-label">Project Route</span>
+            <span class="info-value mono">/p/${escapeHtml(projectSlug)}/mcp</span>
+          </div>`
+              : ""
+          }
+          <div class="info-item">
+            <span class="info-label">Sessions</span>
+            <span class="info-value">${connectedSessions.length} active</span>
+          </div>
         </div>
-      `
-          : `
-        <div class="control-row-three">
-          <button class="${turboMode ? "primary" : "secondary"}" data-action="toggleTurboMode">Turbo Mode: ${turboMode ? "ON" : "OFF"}</button>
-          <button class="secondary" data-action="undoLastEdit" title="${escapeHtml(undoTitle)}" ${!lastEditedFile ? "disabled" : ""}>${escapeHtml(undoLabel)}</button>
-          <button class="secondary" data-action="redoLastEdit" title="${escapeHtml(redoTitle)}" ${!lastRedoableFile ? "disabled" : ""}>${escapeHtml(redoLabel)}</button>
-          <button class="secondary" data-action="openPermissions">Configure Permissions</button>
-          <button class="secondary" data-action="openSettings">Open Settings</button>
-          <button class="secondary" data-action="goToStep" data-step="setup">Configure Connection</button>
-          <button class="secondary" data-action="start">Start</button>
+
+        ${
+          hubEnabled && projectSlug
+            ? `<div class="endpoint-card">
+                <div class="section-title">Hub Controls</div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <span class="helper-text" style="margin:0;"><code>${escapeHtml(projectSlug)}</code> (${projectExposed ? "exposed" : "hidden"})</span>
+                  <button class="secondary" style="width:auto;padding:4px 8px;font-size:11px;" data-action="toggleProjectExposure">${projectExposed ? "Hide from Hub" : "Expose to Hub"}</button>
+                  <button class="secondary" style="width:auto;padding:4px 8px;font-size:11px;" data-action="openWorktree">+ Worktree</button>
+                </div>
+              </div>`
+            : ""
+        }
+
+        ${
+          hubEnabled && openProjects.length > 0
+            ? `<div class="endpoint-card">
+                <div class="section-title">Open Projects (${openProjects.length})</div>
+                ${openProjects
+                  .map(
+                    (p) =>
+                      `<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:3px 0;">
+                        <span>${p.exposed ? "🟢" : "⚪"} <strong>${escapeHtml(p.name)}</strong> <code style="opacity:0.8;">${escapeHtml(p.slug)}</code>${p.branch ? ` <span style="opacity:0.7;">(${escapeHtml(p.branch)}${p.dirty ? "*" : ""})</span>` : ""}</span>
+                      </div>`,
+                  )
+                  .join("")}
+              </div>`
+            : ""
+        }
+
+        ${
+          lockedProjectUrl
+            ? `<details class="compact-details">
+                <summary>Locked Project URL</summary>
+                <div class="endpoint-box muted" style="margin-top:8px; font-size:11px; margin-bottom:0;">${escapeHtml(lockedProjectUrl)}</div>
+              </details>`
+            : ""
+        }
+
+        <div class="btn-grid-2x2">
+          <button class="secondary" data-action="copyAgentInstructions">Agent Instructions</button>
+          <button class="secondary" data-action="continueInAnotherChat">Continue in Chat</button>
         </div>
-      `
-      }
+      </div>
+
+      <div class="tab-panel" data-tab-panel="security">
+        <div class="endpoint-card">
+          <div class="header-row" style="margin-bottom:8px;">
+            <div class="section-title" style="margin:0;">Approvals &amp; Autonomy</div>
+            <span class="info-value">${turboMode ? `<span class="turbo-pill-on">Turbo ON</span>` : `<span class="turbo-pill-off">Prompts Active</span>`}</span>
+          </div>
+          <div class="btn-grid-2x2">
+            <button class="${turboMode ? "primary" : "secondary"}" data-action="toggleTurboMode">Turbo Mode: ${turboMode ? "ON" : "OFF"}</button>
+            <button class="secondary" data-action="openPermissions">Permissions</button>
+            <button class="secondary" data-action="viewAuditLog">Audit Log</button>
+            <button class="secondary" data-action="openSettings">Settings</button>
+          </div>
+        </div>
+
+        <div class="endpoint-card">
+          <div class="section-title">Safety Net</div>
+          <div class="btn-grid-2x2">
+            <button class="secondary" data-action="undoLastEdit" title="${escapeHtml(undoTitle)}" ${!lastEditedFile ? "disabled" : ""}>${escapeHtml(undoLabel)}</button>
+            <button class="secondary" data-action="redoLastEdit" title="${escapeHtml(redoTitle)}" ${!lastRedoableFile ? "disabled" : ""}>${escapeHtml(redoLabel)}</button>
+            <button class="secondary" data-action="showFileHistory">File History</button>
+            <button class="secondary" data-action="createCheckpointUi">Create Checkpoint</button>
+            <button class="secondary" data-action="restoreCheckpointUi">Restore Checkpoint</button>
+            <button class="secondary" data-action="testConnection">Test Connection</button>
+          </div>
+        </div>
+
+        <div class="endpoint-card">
+          <div class="section-title">Client &amp; Project Tokens</div>
+          <button class="primary" style="width:100%;margin-bottom:8px;" data-action="manageTokens">
+            Manage client tokens…
+          </button>
+          <div class="btn-grid-2x2">
+            <button class="secondary" data-action="rotateProjectToken" ${!endpointUrl ? "disabled" : ""}>${hasProjectToken ? "Rotate Project Token" : "Project Token"}</button>
+          </div>
+        </div>
+
+        <div class="endpoint-card">
+          <div class="header-row" style="margin-bottom: 6px;">
+            <div class="section-title" style="margin: 0;">Live Activity (${recentActivity.length})</div>
+            ${
+              recentActivity.length > 0
+                ? `<button class="secondary" style="width:auto; padding: 3px 8px; font-size: 11px;" data-action="clearActivity">Clear</button>`
+                : ""
+            }
+          </div>
+          ${
+            recentActivity.length === 0
+              ? `<p class="helper-text" style="margin: 0;">No tool calls yet in this session.</p>`
+              : `<ul class="guide-steps" style="margin: 0; padding-left: 16px;">
+                  ${recentActivity
+                    .slice(0, 6)
+                    .map(
+                      (ev) =>
+                        `<li><code>${escapeHtml(ev.tool)}</code> · <strong>${escapeHtml(ev.status)}</strong> <span class="helper-text">(${escapeHtml(ev.client)}, ${ev.durationMs}ms${ev.path ? `, ${escapeHtml(ev.path)}` : ""})</span></li>`,
+                    )
+                    .join("")}
+                </ul>`
+          }
+        </div>
+      </div>
     `;
   }
 

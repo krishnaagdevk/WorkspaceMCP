@@ -69,4 +69,37 @@ describe("extractAuthTokenFromHeaders", () => {
     assert.equal(await auth.validateToken(geminiToken.token), true);
     assert.equal((await auth.listNamedTokens()).length, 1);
   });
+
+  it("updates token metadata and reads back its value", async () => {
+    const map = new Map<string, string>();
+    const secrets = {
+      get: async (k: string) => map.get(k),
+      store: async (k: string, v: string) => {
+        map.set(k, v);
+      },
+      delete: async (k: string) => {
+        map.delete(k);
+      },
+    } as never;
+    const auth = new AuthenticationManager(secrets);
+    const rec = await auth.createNamedToken("Kimi", { expiresAt: "2099-01-01T00:00:00.000Z" });
+    assert.equal(await auth.getNamedTokenValue(rec.id), rec.token);
+
+    assert.equal(
+      await auth.updateNamedToken(rec.id, {
+        name: "Kimi Chat",
+        scope: "read",
+        profile: "lite",
+        expiresAt: null,
+      }),
+      true,
+    );
+    const [summary] = await auth.listNamedTokens();
+    assert.equal(summary.name, "Kimi Chat");
+    assert.equal(summary.scope, "read");
+    assert.equal(summary.profile, "lite");
+    assert.equal(summary.expiresAt, undefined);
+    assert.equal((await auth.resolveTokenIdentity(rec.token)).scope, "read");
+    assert.equal(await auth.updateNamedToken("missing", { name: "x" }), false);
+  });
 });

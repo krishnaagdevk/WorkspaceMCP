@@ -110,7 +110,16 @@ export async function runShellCommand(options: RunCommandOptions): Promise<Comma
   }
 
   try {
-    return await runShellCommandInner(command, cwd, timeoutMs, shell, limits, started, signal, onProgress);
+    return await runShellCommandInner(
+      command,
+      cwd,
+      timeoutMs,
+      shell,
+      limits,
+      started,
+      signal,
+      onProgress,
+    );
   } finally {
     releaseCommandSlot();
   }
@@ -124,7 +133,7 @@ async function runShellCommandInner(
   limits: ExecutionLimits,
   started: number,
   signal?: AbortSignal,
-  onProgress?: (info: CommandProgressInfo) => void
+  onProgress?: (info: CommandProgressInfo) => void,
 ): Promise<CommandRunResult> {
   const { executable, args } = resolveShellInvocation(command, shell);
 
@@ -267,7 +276,7 @@ async function runShellCommandInner(
 function finalizeOutput(
   stdout: string,
   stderr: string,
-  limits: ExecutionLimits
+  limits: ExecutionLimits,
 ): { stdout: string; stderr: string; stdoutTruncated: boolean; stderrTruncated: boolean } {
   const sOut = truncateTailBiased(redactSecrets(stdout), limits.maxStdoutBytes);
   const sErr = truncateTailBiased(redactSecrets(stderr), limits.maxStderrBytes);

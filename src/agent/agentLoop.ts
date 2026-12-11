@@ -9,7 +9,12 @@ export type AgentEvent =
   | { type: "tool_end"; call: LlmToolCall; result: string; isError: boolean; durationMs: number }
   | { type: "usage"; totalUsage: LlmUsage }
   | { type: "rate_limit"; message: string; delayMs: number }
-  | { type: "done"; finalText: string; iterations: number; reason: "stop" | "max_iterations" | "token_budget" | "stuck" | "repair_limit" | "aborted" };
+  | {
+      type: "done";
+      finalText: string;
+      iterations: number;
+      reason: "stop" | "max_iterations" | "token_budget" | "stuck" | "repair_limit" | "aborted";
+    };
 
 export interface AgentRunLimits {
   maxIterations?: number;
@@ -50,7 +55,8 @@ const VERIFY_TOOLS = new Set(["run_checks", "run_tests"]);
 
 const AGENT_TODOS_SPEC: LlmToolSpec = {
   name: "agent_todos",
-  description: "Manage in-memory todo checklist for the current agent run (action: 'set' | 'list').",
+  description:
+    "Manage in-memory todo checklist for the current agent run (action: 'set' | 'list').",
   readOnly: true,
   inputSchema: {
     type: "object",
@@ -132,7 +138,7 @@ export async function runAgent(options: RunAgentOptions): Promise<{
             delayMs,
           });
         },
-      }
+      },
     );
 
     if (totalUsage.inputTokens + totalUsage.outputTokens > tokenBudget) {
@@ -177,7 +183,8 @@ export async function runAgent(options: RunAgentOptions): Promise<{
           role: "tool",
           toolCallId: call.id,
           toolName: call.name,
-          content: "You are repeating yourself with identical tool arguments. Try a different approach or conclude.",
+          content:
+            "You are repeating yourself with identical tool arguments. Try a different approach or conclude.",
         });
       }
       continue;
@@ -259,6 +266,11 @@ export async function runAgent(options: RunAgentOptions): Promise<{
     }
   }
 
-  options.onEvent?.({ type: "done", finalText, iterations: maxIterations, reason: "max_iterations" });
+  options.onEvent?.({
+    type: "done",
+    finalText,
+    iterations: maxIterations,
+    reason: "max_iterations",
+  });
   return { finalText, iterations: maxIterations, totalUsage, reason: "max_iterations" };
 }

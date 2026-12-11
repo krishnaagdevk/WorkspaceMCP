@@ -1,14 +1,19 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { AppServices } from "../../core/appServices.js";
+import { contentSha256 } from "../../filesystem/contentHash.js";
+import { computeNetChanges, type NetFileChange } from "../sessionReview.js";
 import {
   buildRevisionUriString,
   computeAiEditedLineRanges,
+  computeLineDiffStatsAndHunks,
   formatUnifiedPatch,
   revertHunkThreeWay,
   type FileHunk,
   type FileRevision,
 } from "../fileHistory.js";
+
+const REVIEW_BASELINE_KEY = "workspacemcp.review.baselineSeq";
 
 function formatRelativeTime(ts: number): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -43,8 +48,8 @@ export class FileHistoryController implements vscode.Disposable {
   private storeSubscription: { dispose(): void } | undefined;
 
   constructor(
-    _context: vscode.ExtensionContext,
-    private readonly services: AppServices
+    private readonly context: vscode.ExtensionContext,
+    private readonly services: AppServices,
   ) {
     this.statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 98);
     this.statusItem.command = "workspacemcp.history.showForFile";
@@ -63,7 +68,12 @@ export class FileHistoryController implements vscode.Disposable {
     this.registerTreeView();
     this.registerCodeLens();
     this.registerEditorListeners();
-    this.disposables.push(this.statusItem, this.decorationType, this.treeEmitter, this.codeLensEmitter);
+    this.disposables.push(
+      this.statusItem,
+      this.decorationType,
+      this.treeEmitter,
+      this.codeLensEmitter,
+    );
     this.bindStore();
     void this.refreshActiveEditorUi();
   }
@@ -92,7 +102,7 @@ export class FileHistoryController implements vscode.Disposable {
       },
     };
     this.disposables.push(
-      vscode.workspace.registerTextDocumentContentProvider("workspacemcp-rev", provider)
+      vscode.workspace.registerTextDocumentContentProvider("workspacemcp-rev", provider),
     );
   }
 
@@ -103,7 +113,7 @@ export class FileHistoryController implements vscode.Disposable {
         if (node.kind === "file") {
           const item = new vscode.TreeItem(
             path.basename(node.path),
-            vscode.TreeItemCollapsibleState.Collapsed
+            vscode.TreeItemCollapsibleState.Collapsed,
           );
           item.description = `${path.dirname(node.path)} (${node.count})`;
           item.iconPath = new vscode.ThemeIcon("file");
@@ -116,14 +126,15 @@ export class FileHistoryController implements vscode.Disposable {
             `${r.tool} +${r.stats.added} -${r.stats.removed}`,
             r.hunks.length > 0
               ? vscode.TreeItemCollapsibleState.Collapsed
-              : vscode.TreeItemCollapsibleState.None
+              : vscode.TreeItemCollapsibleState.None,
           );
           item.description = `${r.client}, ${formatRelativeTime(r.timestamp)}`;
           item.tooltip = `${r.path}\n${r.tool} by ${r.client}\n${new Date(r.timestamp).toLocaleString()}${r.note ? `\n${r.note}` : ""}`;
           item.iconPath = new vscode.ThemeIcon(
-            r.tool === "user" ? "account" : r.tool === "history-revert" ? "discard" : "sparkle"
+            r.tool === "user" ? "account" : r.tool === "history-revert" ? "discard" : "sparkle",
           );
-          item.contextValue = r.tool === "history-revert" ? "historyRevertRevision" : "historyRevision";
+          item.contextValue =
+            r.tool === "history-revert" ? "historyRevertRevision" : "historyRevision";
           item.command = {
             command: "workspacemcp.history.diffWithPrevious",
             title: "View Revision Diff",
@@ -134,7 +145,7 @@ export class FileHistoryController implements vscode.Disposable {
         const h = node.hunk;
         const item = new vscode.TreeItem(
           `Hunk #${node.hunkIndex + 1} (L${h.newStart}–${h.newStart + Math.max(1, h.newLines) - 1})`,
-          vscode.TreeItemCollapsibleState.None
+          vscode.TreeItemCollapsibleState.None,
         );
         item.contextValue = "historyHunk";
         item.iconPath = new vscode.ThemeIcon("diff");
@@ -200,7 +211,10 @@ export class FileHistoryController implements vscode.Disposable {
           return [];
         }
         const cfg = vscode.workspace.getConfiguration("workspacemcp");
-        if (!cfg.get<boolean>("history.enabled", true) || !cfg.get<boolean>("history.codeLens", true)) {
+        if (
+          !cfg.get<boolean>("history.enabled", true) ||
+          !cfg.get<boolean>("history.codeLens", true)
+        ) {
           return [];
         }
         const rel = this.toWorkspaceRelative(document.uri);
@@ -218,7 +232,10 @@ export class FileHistoryController implements vscode.Disposable {
         const totalEdits = revs.filter((r) => r.tool !== "user").length;
 
         latestAi.hunks.forEach((hunk, idx) => {
-          const line = Math.min(Math.max(0, hunk.newStart - 1), Math.max(0, document.lineCount - 1));
+          const line = Math.min(
+            Math.max(0, hunk.newStart - 1),
+            Math.max(0, document.lineCount - 1),
+          );
           const range = new vscode.Range(line, 0, line, 0);
           lenses.push(
             new vscode.CodeLens(range, {
@@ -234,15 +251,13 @@ export class FileHistoryController implements vscode.Disposable {
             new vscode.CodeLens(range, {
               title: `All edits (${totalEdits})`,
               command: "workspacemcp.history.showForFile",
-            })
+            }),
           );
         });
         return lenses;
       },
     };
-    this.disposables.push(
-      vscode.languages.registerCodeLensProvider({ scheme: "file" }, provider)
-    );
+    this.disposables.push(vscode.languages.registerCodeLensProvider({ scheme: "file" }, provider));
   }
 
   private registerEditorListeners(): void {
@@ -259,7 +274,7 @@ export class FileHistoryController implements vscode.Disposable {
       }),
       vscode.workspace.onDidSaveTextDocument((doc) => {
         this.handleUserSave(doc);
-      })
+      }),
     );
   }
 
@@ -268,7 +283,10 @@ export class FileHistoryController implements vscode.Disposable {
       return;
     }
     const cfg = vscode.workspace.getConfiguration("workspacemcp");
-    if (!cfg.get<boolean>("history.enabled", true) || !cfg.get<boolean>("history.trackUserSaves", true)) {
+    if (
+      !cfg.get<boolean>("history.enabled", true) ||
+      !cfg.get<boolean>("history.trackUserSaves", true)
+    ) {
       return;
     }
     const rel = this.toWorkspaceRelative(doc.uri);
@@ -285,7 +303,7 @@ export class FileHistoryController implements vscode.Disposable {
       this.userSaveTimers.delete(rel);
       void (async () => {
         const latest = store.getRevisions(rel, 1)[0];
-        const prevText = latest ? (await store.readBlob(latest.afterHash)) ?? null : null;
+        const prevText = latest ? ((await store.readBlob(latest.afterHash)) ?? null) : null;
         store.recordChange({
           path: rel,
           before: prevText,
@@ -316,7 +334,11 @@ export class FileHistoryController implements vscode.Disposable {
     const revs = rel && store ? store.getRevisions(rel, 50) : [];
     const hasHist = revs.length > 0;
 
-    await vscode.commands.executeCommand("setContext", "workspacemcp.activeFileHasHistory", hasHist);
+    await vscode.commands.executeCommand(
+      "setContext",
+      "workspacemcp.activeFileHasHistory",
+      hasHist,
+    );
 
     if (!hasHist || !rel) {
       this.statusItem.hide();
@@ -360,7 +382,7 @@ export class FileHistoryController implements vscode.Disposable {
       const hover = new vscode.MarkdownString(
         `**${latestAi.client}** edited (\`${latestAi.tool}\`, ${age}, +${latestAi.stats.added} -${latestAi.stats.removed})\n\n` +
           `[View Diff](command:workspacemcp.history.showForFile) · ` +
-          `[Revert Hunk](command:workspacemcp.history.revertLatestHunk?${encodeURIComponent(JSON.stringify([rel, r.hunkIndex]))})`
+          `[Revert Hunk](command:workspacemcp.history.revertLatestHunk?${encodeURIComponent(JSON.stringify([rel, r.hunkIndex]))})`,
       );
       hover.isTrusted = true;
       return {
@@ -376,6 +398,197 @@ export class FileHistoryController implements vscode.Disposable {
     this.treeEmitter.fire(undefined);
   }
 
+  /**
+   * Session-wide review: net AI change per file since the last "Accept all",
+   * with per-file diff, accept-all, and revert-selected.
+   */
+  async reviewChanges(): Promise<void> {
+    const store = this.services.fileHistory;
+    if (!store) {
+      vscode.window.showInformationMessage("AI edit history is not available.");
+      return;
+    }
+    const all = store.getRevisions(undefined, Number.MAX_SAFE_INTEGER);
+    const baseline = this.context.workspaceState.get<number>(REVIEW_BASELINE_KEY, 0);
+    const changes = computeNetChanges(all, baseline);
+    if (changes.length === 0) {
+      vscode.window.showInformationMessage("No unreviewed AI changes.");
+      return;
+    }
+
+    type Item = vscode.QuickPickItem & { change: NetFileChange };
+    const items: Item[] = [];
+    for (const c of changes) {
+      let description = "binary";
+      if (!c.binary) {
+        const [before, after] = await Promise.all([
+          store.readBlob(c.beforeHash),
+          store.readBlob(c.afterHash),
+        ]);
+        const { stats } = computeLineDiffStatsAndHunks(before ?? "", after ?? "");
+        description = `+${stats.added} \u2212${stats.removed}`;
+      }
+      const icon =
+        c.kind === "added" ? "diff-added" : c.kind === "deleted" ? "diff-removed" : "diff-modified";
+      items.push({
+        label: `$(${icon}) ${c.path}`,
+        description,
+        detail: `${c.kind} \u00b7 ${c.revisions} edit(s) \u00b7 ${c.tools.join(", ")} \u00b7 ${c.clients.join(", ")} \u00b7 ${formatRelativeTime(c.lastTimestamp)}`,
+        buttons: [{ iconPath: new vscode.ThemeIcon("diff"), tooltip: "Open diff" }],
+        change: c,
+      });
+    }
+
+    const acceptButton: vscode.QuickInputButton = {
+      iconPath: new vscode.ThemeIcon("check-all"),
+      tooltip: "Accept all (mark everything as reviewed)",
+    };
+    const revertButton: vscode.QuickInputButton = {
+      iconPath: new vscode.ThemeIcon("discard"),
+      tooltip: "Revert ticked files",
+    };
+    const qp = vscode.window.createQuickPick<Item>();
+    qp.title = `Review AI changes (${items.length} file${items.length === 1 ? "" : "s"})`;
+    qp.placeholder = "Tick files and press the revert button, or accept all";
+    qp.canSelectMany = true;
+    qp.matchOnDetail = true;
+    qp.items = items;
+    qp.buttons = [acceptButton, revertButton];
+    qp.onDidTriggerItemButton((e) => void this.diffNetChange(e.item.change));
+    qp.onDidAccept(() => {
+      const first = qp.activeItems[0];
+      if (first && qp.selectedItems.length === 0) {
+        void this.diffNetChange(first.change);
+      }
+    });
+    qp.onDidTriggerButton(async (button) => {
+      if (button === acceptButton) {
+        const latest = all.reduce((m, r) => Math.max(m, r.seq), 0);
+        await this.context.workspaceState.update(REVIEW_BASELINE_KEY, latest);
+        qp.hide();
+        vscode.window.showInformationMessage(`Marked ${changes.length} file(s) as reviewed.`);
+        return;
+      }
+      const picked = qp.selectedItems.map((i) => i.change);
+      if (picked.length === 0) {
+        vscode.window.showInformationMessage("Tick at least one file to revert.");
+        return;
+      }
+      const confirm = await vscode.window.showWarningMessage(
+        `Revert ${picked.length} file(s) to their state before the AI edits? Files you changed afterwards are skipped.`,
+        { modal: true },
+        "Revert",
+      );
+      if (confirm !== "Revert") {
+        return;
+      }
+      qp.hide();
+      const result = await this.revertNetChanges(picked);
+      const skippedNote = result.skipped.length
+        ? ` Skipped: ${result.skipped.map((s) => `${s.path} (${s.reason})`).join("; ")}`
+        : "";
+      vscode.window.showInformationMessage(`Reverted ${result.reverted} file(s).${skippedNote}`);
+    });
+    qp.onDidHide(() => qp.dispose());
+    qp.show();
+  }
+
+  private async diffNetChange(c: NetFileChange): Promise<void> {
+    const store = this.services.fileHistory;
+    if (!store) {
+      return;
+    }
+    const beforeUri = vscode.Uri.parse(
+      buildRevisionUriString(store.projectId, c.beforeHash, `${c.path} (before AI)`),
+    );
+    const abs = this.toWorkspaceAbsolute(c.path);
+    const rightUri =
+      c.afterHash !== null && abs
+        ? vscode.Uri.file(abs)
+        : vscode.Uri.parse(buildRevisionUriString(store.projectId, null, `${c.path} (deleted)`));
+    await vscode.commands.executeCommand(
+      "vscode.diff",
+      beforeUri,
+      rightUri,
+      `${path.basename(c.path)}: before AI \u2194 now`,
+    );
+  }
+
+  private async revertNetChanges(
+    changes: NetFileChange[],
+  ): Promise<{ reverted: number; skipped: Array<{ path: string; reason: string }> }> {
+    const store = this.services.fileHistory;
+    const skipped: Array<{ path: string; reason: string }> = [];
+    let reverted = 0;
+    if (!store) {
+      return { reverted, skipped };
+    }
+    for (const c of changes) {
+      const abs = this.toWorkspaceAbsolute(c.path);
+      if (!abs || c.binary) {
+        skipped.push({ path: c.path, reason: c.binary ? "binary file" : "outside workspace" });
+        continue;
+      }
+      const uri = vscode.Uri.file(abs);
+      let current: string | undefined;
+      try {
+        current = (await vscode.workspace.openTextDocument(uri)).getText();
+      } catch {
+        current = undefined;
+      }
+      const currentHash = current === undefined ? null : contentSha256(current);
+      if (currentHash !== c.afterHash) {
+        skipped.push({ path: c.path, reason: "changed since the AI edit" });
+        continue;
+      }
+      let target: string | null = null;
+      if (c.beforeHash !== null) {
+        const blob = await store.readBlob(c.beforeHash);
+        if (blob === undefined) {
+          skipped.push({ path: c.path, reason: "original content no longer stored" });
+          continue;
+        }
+        target = blob;
+      }
+      try {
+        if (target === null) {
+          await vscode.workspace.fs.delete(uri, { useTrash: true });
+        } else if (current === undefined) {
+          await vscode.workspace.fs.writeFile(uri, Buffer.from(target, "utf8"));
+        } else {
+          const doc = await vscode.workspace.openTextDocument(uri);
+          const lastLine = Math.max(0, doc.lineCount - 1);
+          const edit = new vscode.WorkspaceEdit();
+          edit.replace(
+            uri,
+            new vscode.Range(0, 0, lastLine, doc.lineAt(lastLine).text.length),
+            target,
+          );
+          if (!(await vscode.workspace.applyEdit(edit))) {
+            skipped.push({ path: c.path, reason: "editor rejected the edit" });
+            continue;
+          }
+          await doc.save();
+        }
+      } catch (err) {
+        skipped.push({ path: c.path, reason: err instanceof Error ? err.message : "write failed" });
+        continue;
+      }
+      store.recordChange({
+        path: c.path,
+        before: current ?? null,
+        after: target,
+        tool: "review-revert",
+        client: "VS Code",
+        note: "Reverted via Review AI Changes",
+      });
+      reverted++;
+    }
+    this.treeEmitter.fire(undefined);
+    void this.refreshActiveEditorUi();
+    return { reverted, skipped };
+  }
+
   async showForFile(uri?: vscode.Uri): Promise<void> {
     if (uri) {
       await vscode.window.showTextDocument(uri, { preview: false });
@@ -383,7 +596,9 @@ export class FileHistoryController implements vscode.Disposable {
     await vscode.commands.executeCommand("workspacemcp.fileHistory.focus");
   }
 
-  private buildDiffSelection(node: Exclude<HistoryTreeNode, { kind: "file" }>): vscode.Range | undefined {
+  private buildDiffSelection(
+    node: Exclude<HistoryTreeNode, { kind: "file" }>,
+  ): vscode.Range | undefined {
     const hunk = node.kind === "hunk" ? node.hunk : node.revision.hunks[0];
     if (!hunk) {
       return undefined;
@@ -399,10 +614,14 @@ export class FileHistoryController implements vscode.Disposable {
     }
     const r = node.revision;
     const beforeUri = vscode.Uri.parse(
-      buildRevisionUriString(this.services.fileHistory.projectId, r.beforeHash, `${r.path} (before)`)
+      buildRevisionUriString(
+        this.services.fileHistory.projectId,
+        r.beforeHash,
+        `${r.path} (before)`,
+      ),
     );
     const afterUri = vscode.Uri.parse(
-      buildRevisionUriString(this.services.fileHistory.projectId, r.afterHash, `${r.path} (after)`)
+      buildRevisionUriString(this.services.fileHistory.projectId, r.afterHash, `${r.path} (after)`),
     );
     const selection = this.buildDiffSelection(node);
     await vscode.commands.executeCommand(
@@ -410,7 +629,7 @@ export class FileHistoryController implements vscode.Disposable {
       beforeUri,
       afterUri,
       `${path.basename(r.path)} (${r.tool}, ${formatRelativeTime(r.timestamp)})`,
-      selection ? { selection, preserveFocus: false } : { preserveFocus: false }
+      selection ? { selection, preserveFocus: false } : { preserveFocus: false },
     );
   }
 
@@ -424,7 +643,11 @@ export class FileHistoryController implements vscode.Disposable {
       return;
     }
     const beforeUri = vscode.Uri.parse(
-      buildRevisionUriString(this.services.fileHistory.projectId, r.beforeHash, `${r.path} (before)`)
+      buildRevisionUriString(
+        this.services.fileHistory.projectId,
+        r.beforeHash,
+        `${r.path} (before)`,
+      ),
     );
     const realUri = vscode.Uri.file(abs);
     const selection = this.buildDiffSelection(node);
@@ -433,7 +656,7 @@ export class FileHistoryController implements vscode.Disposable {
       beforeUri,
       realUri,
       `${path.basename(r.path)}: Before ${r.tool} ↔ Working Copy`,
-      selection ? { selection, preserveFocus: false } : { preserveFocus: false }
+      selection ? { selection, preserveFocus: false } : { preserveFocus: false },
     );
   }
 
@@ -510,14 +733,18 @@ export class FileHistoryController implements vscode.Disposable {
         : { ok: true as const, content: preRevertText };
     if (!res.ok) {
       vscode.window.showWarningMessage(
-        `Cannot cleanly redo change in ${r.path}: ${res.reason} Opening diff instead.`
+        `Cannot cleanly redo change in ${r.path}: ${res.reason} Opening diff instead.`,
       );
       await this.diffWithWorkingCopy({ kind: "revision", revision: r });
       return;
     }
     const lastLine = Math.max(0, doc.lineCount - 1);
     const edit = new vscode.WorkspaceEdit();
-    edit.replace(uri, new vscode.Range(0, 0, lastLine, doc.lineAt(lastLine).text.length), res.content);
+    edit.replace(
+      uri,
+      new vscode.Range(0, 0, lastLine, doc.lineAt(lastLine).text.length),
+      res.content,
+    );
     const ok = await vscode.workspace.applyEdit(edit);
     if (ok) {
       await doc.save();
@@ -535,10 +762,13 @@ export class FileHistoryController implements vscode.Disposable {
             Math.max(0, hunk.newStart - 1),
             0,
             Math.max(0, hunk.newStart - 1 + Math.max(1, hunk.newLines) - 1),
-            0
+            0,
           )
         : undefined;
-      await vscode.window.showTextDocument(doc, selection ? { selection, preserveFocus: false } : { preserveFocus: false });
+      await vscode.window.showTextDocument(
+        doc,
+        selection ? { selection, preserveFocus: false } : { preserveFocus: false },
+      );
       this.treeEmitter.fire(undefined);
       void this.refreshActiveEditorUi();
       void vscode.window
@@ -583,14 +813,18 @@ export class FileHistoryController implements vscode.Disposable {
     const res = revertHunkThreeWay(currentText, beforeText, afterText, hunkIndex);
     if (!res.ok) {
       vscode.window.showWarningMessage(
-        `Cannot cleanly revert hunk #${hunkIndex + 1}: ${res.reason} Opening diff instead.`
+        `Cannot cleanly revert hunk #${hunkIndex + 1}: ${res.reason} Opening diff instead.`,
       );
       await this.diffWithWorkingCopy({ kind: "revision", revision: r });
       return;
     }
     const lastLine = Math.max(0, doc.lineCount - 1);
     const edit = new vscode.WorkspaceEdit();
-    edit.replace(uri, new vscode.Range(0, 0, lastLine, doc.lineAt(lastLine).text.length), res.content);
+    edit.replace(
+      uri,
+      new vscode.Range(0, 0, lastLine, doc.lineAt(lastLine).text.length),
+      res.content,
+    );
     const ok = await vscode.workspace.applyEdit(edit);
     if (ok) {
       await doc.save();
@@ -612,7 +846,7 @@ export class FileHistoryController implements vscode.Disposable {
         .showInformationMessage(
           `Reverted hunk #${hunkIndex + 1} in ${r.path}.`,
           "Redo",
-          "View Diff"
+          "View Diff",
         )
         .then((choice) => {
           if (choice === "Redo" && revertRev) {
@@ -651,7 +885,7 @@ export class FileHistoryController implements vscode.Disposable {
     for (const root of this.services.workspace.roots) {
       const rootAbs = path.resolve(root.path);
       const rel = path.relative(rootAbs, target);
-      if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) {
+      if (rel && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)) {
         const norm = rel.replace(/\\/g, "/");
         return this.services.workspace.roots.length > 1 ? `${root.name}/${norm}` : norm;
       }

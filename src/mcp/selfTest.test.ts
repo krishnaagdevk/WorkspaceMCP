@@ -9,10 +9,19 @@ test("LB-P3-T02: probeMcpEndpoint fails when tools/call returns isError=true or 
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
-      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { id: number; method: string };
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+        id: number;
+        method: string;
+      };
       res.writeHead(200, { "Content-Type": "application/json" });
       if (body.method === "initialize") {
-        res.end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { protocolVersion: "2025-03-26" } }));
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: body.id,
+            result: { protocolVersion: "2025-03-26" },
+          }),
+        );
       } else if (body.method === "tools/list") {
         const tools = mode === "emptyTools" ? [] : [{ name: "start_session" }];
         res.end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { tools } }));
@@ -23,7 +32,7 @@ test("LB-P3-T02: probeMcpEndpoint fails when tools/call returns isError=true or 
               jsonrpc: "2.0",
               id: body.id,
               result: { isError: true, content: [{ type: "text", text: "boom" }] },
-            })
+            }),
           );
         } else {
           res.end(
@@ -31,7 +40,7 @@ test("LB-P3-T02: probeMcpEndpoint fails when tools/call returns isError=true or 
               jsonrpc: "2.0",
               id: body.id,
               result: { isError: false, content: [{ type: "text", text: "{}" }] },
-            })
+            }),
           );
         }
       }

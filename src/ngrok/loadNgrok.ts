@@ -27,7 +27,7 @@ async function loadNgrokModule(): Promise<ForwardFn> {
     const forward = ngrok.forward;
     if (typeof forward !== "function") {
       throw new Error(
-        "ngrok module loaded but forward() is unavailable (native binding missing for this platform)."
+        "ngrok module loaded but forward() is unavailable (native binding missing for this platform).",
       );
     }
     return forward as ForwardFn;

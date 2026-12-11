@@ -1,12 +1,9 @@
-import {
-  MCP_TOOL_DEFINITIONS,
-  type ToolPermissionLevel,
-} from "../security/toolPermissions.js";
+import { MCP_TOOL_DEFINITIONS, type ToolPermissionLevel } from "../security/toolPermissions.js";
 import { isNeverAutoTool } from "../security/autonomyPolicy.js";
 
 export function renderPermissionsScreenBody(
   levels: Record<string, ToolPermissionLevel>,
-  turboMode = false
+  turboMode = false,
 ): string {
   const byCategory = groupByCategory(MCP_TOOL_DEFINITIONS);
   const rows = byCategory
@@ -15,7 +12,7 @@ export function renderPermissionsScreenBody(
         <section class="perm-category">
           <h2 class="perm-category-title">${escapeHtml(category)}</h2>
           ${tools.map((tool) => renderToolRow(tool, levels[tool.name] ?? "needs_approval")).join("")}
-        </section>`
+        </section>`,
     )
     .join("");
 
@@ -39,7 +36,7 @@ export function renderPermissionsScreenBody(
 
 function renderToolRow(
   tool: (typeof MCP_TOOL_DEFINITIONS)[number],
-  level: ToolPermissionLevel
+  level: ToolPermissionLevel,
 ): string {
   const neverAuto = isNeverAutoTool(tool.name);
   const isReadOnly = Boolean(tool.annotations?.readOnlyHint);
@@ -76,7 +73,7 @@ function renderToolRow(
                   data-tool="${escapeHtml(tool.name)}"
                   data-level="${l}" />
                 <span>${labels[l]}</span>
-              </label>`
+              </label>`,
           )
           .join("")}
       </fieldset>
@@ -84,7 +81,7 @@ function renderToolRow(
 }
 
 function groupByCategory(
-  tools: typeof MCP_TOOL_DEFINITIONS
+  tools: typeof MCP_TOOL_DEFINITIONS,
 ): [string, typeof MCP_TOOL_DEFINITIONS][] {
   const preferredOrder = ["Workspace", "Files", "Git", "Execution", "LSP", "Context", "History"];
   const map = new Map<string, typeof MCP_TOOL_DEFINITIONS>();

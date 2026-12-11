@@ -12,7 +12,7 @@ export function selectSymbolForReplacement(
   symbols: FlatSymbolEntry[],
   symbolName: string,
   kind?: string,
-  containerName?: string
+  containerName?: string,
 ): { ok: true; symbol: FlatSymbolEntry } | { ok: false; error: string } {
   const exactName = symbols.filter((s) => s.name === symbolName);
   const byKind = kind
@@ -20,7 +20,7 @@ export function selectSymbolForReplacement(
     : exactName;
   const byContainer = containerName
     ? byKind.filter(
-        (s) => (s.containerName ?? "").toLowerCase() === containerName.trim().toLowerCase()
+        (s) => (s.containerName ?? "").toLowerCase() === containerName.trim().toLowerCase(),
       )
     : byKind;
 
@@ -34,7 +34,7 @@ export function selectSymbolForReplacement(
       .slice(0, 15)
       .map(
         (s) =>
-          `- ${s.name} (${s.kind}${s.containerName ? ` in ${s.containerName}` : ""}) L${s.startLine}-${s.endLine}`
+          `- ${s.name} (${s.kind}${s.containerName ? ` in ${s.containerName}` : ""}) L${s.startLine}-${s.endLine}`,
       );
     return {
       ok: false,
@@ -49,7 +49,7 @@ export function selectSymbolForReplacement(
     .slice(0, 15)
     .map(
       (s) =>
-        `- ${s.name} (${s.kind}${s.containerName ? ` in ${s.containerName}` : ""}) L${s.startLine}-${s.endLine}`
+        `- ${s.name} (${s.kind}${s.containerName ? ` in ${s.containerName}` : ""}) L${s.startLine}-${s.endLine}`,
     );
   return {
     ok: false,

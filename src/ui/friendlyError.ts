@@ -4,7 +4,10 @@ export interface FriendlyError {
   port?: number;
 }
 
-export function formatFriendlyError(error: string | undefined, defaultPort?: number): FriendlyError | undefined {
+export function formatFriendlyError(
+  error: string | undefined,
+  defaultPort?: number,
+): FriendlyError | undefined {
   if (!error) {
     return undefined;
   }

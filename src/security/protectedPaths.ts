@@ -1,14 +1,20 @@
 import { normalizeRelativePath } from "./sensitivePathDetector.js";
 
 /** Operations on these paths are forbidden (not merely permission-gated). */
-export function isProtectedPath(relativePath: string, operation: "delete" | "write" | "read"): boolean {
+export function isProtectedPath(
+  relativePath: string,
+  operation: "delete" | "write" | "read",
+): boolean {
   const normalized = normalizeRelativePath(relativePath);
 
   if (operation === "delete" || operation === "write") {
     if (normalized === ".git" || normalized.startsWith(".git/")) {
       return true;
     }
-    if (operation === "delete" && (normalized === "node_modules" || normalized.startsWith("node_modules/"))) {
+    if (
+      operation === "delete" &&
+      (normalized === "node_modules" || normalized.startsWith("node_modules/"))
+    ) {
       return true;
     }
   }

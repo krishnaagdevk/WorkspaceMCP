@@ -17,7 +17,7 @@ test("LB-P2-T02: detects type-check, tsc, test:unit and .workspacemcp/checks.jso
           "type-check": "tsc --noEmit",
           "test:unit": "node --test",
         },
-      })
+      }),
     );
     const detected = await detectChecks(dir);
     assert.equal(detected.checks[0]?.name, "typecheck");
@@ -28,7 +28,7 @@ test("LB-P2-T02: detects type-check, tsc, test:unit and .workspacemcp/checks.jso
     await fs.mkdir(path.join(dir, ".workspacemcp"), { recursive: true });
     await fs.writeFile(
       path.join(dir, ".workspacemcp", "checks.json"),
-      JSON.stringify({ typecheck: "npx tsc -p tsconfig.json" })
+      JSON.stringify({ typecheck: "npx tsc -p tsconfig.json" }),
     );
     const overridden = await detectChecks(dir);
     assert.equal(overridden.checks[0]?.command, "npx tsc -p tsconfig.json");
@@ -46,7 +46,7 @@ test("LB-P2-T02: passing output is under 600 chars and failing output with file/
       JSON.stringify({
         name: "demo",
         scripts: { typecheck: "tsc", test: "node --test" },
-      })
+      }),
     );
     await fs.writeFile(path.join(dir, "index.ts"), "export const a = 1;\n");
 
@@ -70,10 +70,16 @@ test("LB-P2-T02: passing output is under 600 chars and failing output with file/
     });
     assert.equal(passRes.allPassed, true);
     assert.equal(passRes.files_changed_since_last_run, true);
-    assert.ok(JSON.stringify(passRes).length < 600, `Pass output too large: ${JSON.stringify(passRes).length}`);
+    assert.ok(
+      JSON.stringify(passRes).length < 600,
+      `Pass output too large: ${JSON.stringify(passRes).length}`,
+    );
 
     // Second run with no file changes
-    const failLines = Array.from({ length: 15 }, (_, i) => `src/f${i}.ts(${i + 1},3): error TS2322: Bad type`).join("\n");
+    const failLines = Array.from(
+      { length: 15 },
+      (_, i) => `src/f${i}.ts(${i + 1},3): error TS2322: Bad type`,
+    ).join("\n");
     const failRes = await executeChecks({
       root: dir,
       cwd: dir,

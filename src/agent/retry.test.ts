@@ -24,7 +24,7 @@ describe("withProviderRetry", () => {
         sleepFn: async (ms) => {
           delays.push(ms);
         },
-      }
+      },
     );
 
     assert.equal(result, "ok");
@@ -34,7 +34,7 @@ describe("withProviderRetry", () => {
     ac.abort();
     await assert.rejects(
       () => withProviderRetry(async () => "never", { signal: ac.signal }),
-      /Aborted/
+      /Aborted/,
     );
   });
 });

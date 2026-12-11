@@ -1,8 +1,5 @@
 import * as vscode from "vscode";
-import {
-  MCP_TOOL_DEFINITIONS,
-  type McpToolDefinition,
-} from "../mcp/toolDefinitions.js";
+import { MCP_TOOL_DEFINITIONS, type McpToolDefinition } from "../mcp/toolDefinitions.js";
 
 export { MCP_TOOL_DEFINITIONS, type McpToolDefinition };
 

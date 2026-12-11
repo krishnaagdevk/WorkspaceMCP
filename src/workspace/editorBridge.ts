@@ -15,11 +15,11 @@ function normalizeFsPath(p: string): string {
 export async function applyContentThroughEditorIfOpen(
   absPath: string,
   newContent: string,
-  expectedContent?: string
+  expectedContent?: string,
 ): Promise<boolean> {
   const target = normalizeFsPath(absPath);
   const doc = vscode.workspace.textDocuments.find(
-    (d) => d.uri.scheme === "file" && normalizeFsPath(d.uri.fsPath) === target
+    (d) => d.uri.scheme === "file" && normalizeFsPath(d.uri.fsPath) === target,
   );
   if (!doc) {
     return false;
@@ -28,7 +28,7 @@ export async function applyContentThroughEditorIfOpen(
   if (doc.isDirty) {
     throw new WorkspaceMCPError(
       "FILE_CHANGED_DURING_APPROVAL",
-      "Document has unsaved user changes in VS Code. Please save or discard them first."
+      "Document has unsaved user changes in VS Code. Please save or discard them first.",
     );
   }
 
@@ -36,7 +36,7 @@ export async function applyContentThroughEditorIfOpen(
   if (expectedContent !== undefined && docText !== expectedContent) {
     throw new WorkspaceMCPError(
       "FILE_CHANGED_DURING_APPROVAL",
-      "Open document changed while awaiting approval."
+      "Open document changed while awaiting approval.",
     );
   }
 
@@ -50,7 +50,7 @@ export async function applyContentThroughEditorIfOpen(
   if (!applied) {
     throw new WorkspaceMCPError(
       "OPERATION_NOT_SUPPORTED",
-      "VS Code rejected the WorkspaceEdit for the open document."
+      "VS Code rejected the WorkspaceEdit for the open document.",
     );
   }
   await doc.save();

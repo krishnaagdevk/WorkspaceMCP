@@ -12,10 +12,16 @@ import type { PublicTunnelHandle, PublicTunnelProvider } from "./tunnel/types.js
 import { workspaceFolderName } from "./workspace/filesystem.js";
 import { revertEditBatch } from "./workspace/undoExecutor.js";
 import { StatusBarController } from "./ui/statusBar.js";
-import { ConnectorPanel, type ConnectorPanelState, type PanelViewStep } from "./ui/connectorPanel.js";
+import {
+  ConnectorPanel,
+  type ConnectorPanelState,
+  type PanelViewStep,
+} from "./ui/connectorPanel.js";
 import type { AppServices } from "./core/appServices.js";
 import type { ToolPermissionStore } from "./security/toolPermissions.js";
 import { appendTokenToMcpUrl } from "./auth/authenticationManager.js";
+import { profileUrl } from "./ui/wizard/wizardLogic.js";
+import type { ToolProfile } from "./mcp/toolDefinitions.js";
 import {
   buildAiSetupPrompt,
   buildClientMcpConfig,
@@ -73,7 +79,8 @@ export class ConnectionService {
   private hasProjectToken = false;
   private focusSub: vscode.Disposable | undefined;
   private hubHeartbeatTimer: ReturnType<typeof setInterval> | undefined;
-  private cachedGitSummary: { value: { branch?: string; dirty?: boolean }; expiresAt: number } | undefined;
+  private cachedGitSummary:
+    { value: { branch?: string; dirty?: boolean }; expiresAt: number } | undefined;
   private windowFocusDisposable: vscode.Disposable | undefined;
   private lockedProjectUrl: string | undefined;
   private hubExposed = true;
@@ -86,7 +93,7 @@ export class ConnectionService {
     context: vscode.ExtensionContext,
     services: AppServices,
     statusBar: StatusBarController,
-    panel: ConnectorPanel
+    panel: ConnectorPanel,
   ) {
     this.context = context;
     this.services = services;
@@ -137,7 +144,9 @@ export class ConnectionService {
       projectSlug: this.projectSlug,
       projectExposed: this.hubExposed,
       hasProjectToken: this.hasProjectToken,
-      hubEnabled: vscode.workspace.getConfiguration("workspacemcp").get<boolean>("hub.enabled", true),
+      hubEnabled: vscode.workspace
+        .getConfiguration("workspacemcp")
+        .get<boolean>("hub.enabled", true),
       routeRootToFocusedWindow: vscode.workspace
         .getConfiguration("workspacemcp")
         .get<boolean>("hub.routeRootToFocusedWindow", false),
@@ -166,7 +175,7 @@ export class ConnectionService {
       vscode.window.showInformationMessage(
         summaries.length === 1
           ? summaries[0]
-          : `Reverted ${summaries.length} changes:\n${summaries.join("\n")}`
+          : `Reverted ${summaries.length} changes:\n${summaries.join("\n")}`,
       );
       this.panel.update();
     } catch (err: unknown) {
@@ -191,7 +200,7 @@ export class ConnectionService {
       vscode.window.showInformationMessage(
         summaries.length === 1
           ? `Redid: ${summaries[0]}`
-          : `Redid ${summaries.length} changes:\n${summaries.join("\n")}`
+          : `Redid ${summaries.length} changes:\n${summaries.join("\n")}`,
       );
       this.panel.update();
     } catch (err: unknown) {
@@ -215,7 +224,7 @@ export class ConnectionService {
         "Turbo Mode stops most questions for 30 minutes. Use only on projects you can afford to reset.",
         { modal: true },
         "Turn on",
-        "Cancel"
+        "Cancel",
       );
       if (confirm !== "Turn on") {
         return false;
@@ -239,7 +248,9 @@ export class ConnectionService {
         .getConfiguration("workspacemcp")
         .update("turboMode", next, vscode.ConfigurationTarget.Global);
     } catch (err: unknown) {
-      this.log.error(`Failed to persist turboMode setting: ${err instanceof Error ? err.message : String(err)}`);
+      this.log.error(
+        `Failed to persist turboMode setting: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
     this.log.info(`Turbo Mode ${next ? "ENABLED" : "DISABLED"}`);
     this.panel.update();
@@ -271,16 +282,16 @@ export class ConnectionService {
           this.log.info("Turbo Mode auto-expired after 30 minutes.");
           this.panel.update();
           vscode.window.showInformationMessage(
-            "WorkspaceMCP Turbo Mode auto-expired after 30 minutes. Normal approval prompts restored."
+            "WorkspaceMCP Turbo Mode auto-expired after 30 minutes. Normal approval prompts restored.",
           );
         }
       }, TURBO_TTL_MS);
       vscode.window.showInformationMessage(
-        "WorkspaceMCP Turbo Mode ENABLED for 30 minutes (deletes and sensitive files still prompt)."
+        "WorkspaceMCP Turbo Mode ENABLED for 30 minutes (deletes and sensitive files still prompt).",
       );
     } else {
       vscode.window.showInformationMessage(
-        "WorkspaceMCP Turbo Mode disabled — normal approval prompts restored."
+        "WorkspaceMCP Turbo Mode disabled — normal approval prompts restored.",
       );
     }
     return next;
@@ -329,7 +340,7 @@ export class ConnectionService {
       const publicProvider = config.get<PublicTunnelProvider>("public.provider", "ngrok");
       const authtoken = await resolveNgrokAuthtokenSecure(
         this.context,
-        config.get<string>("ngrok.authtoken", "")
+        config.get<string>("ngrok.authtoken", ""),
       );
 
       this.log.info("WorkspaceMCP starting…");
@@ -337,7 +348,9 @@ export class ConnectionService {
         this.log.info(`Public HTTPS tunnel: ${publicProvider}`);
       }
       if (publicProvider === "ngrok" && authtoken) {
-        this.log.info(`ngrok authtoken: configured (${ngrokAuthtokenSource(this.context, config)})`);
+        this.log.info(
+          `ngrok authtoken: configured (${ngrokAuthtokenSource(this.context, config)})`,
+        );
       } else if (publicProvider === "ngrok") {
         this.log.info("ngrok authtoken: not set");
       }
@@ -349,19 +362,32 @@ export class ConnectionService {
       const allowEphemeralFallback = config.get<boolean>("ngrok.allowEphemeralFallback", false);
       const slugOverride = config.get<string>("hub.projectSlug", "");
       const primaryFolder = folders[0]!;
-      this.projectSlug = buildProjectSlug(primaryFolder.uri.fsPath, primaryFolder.name, slugOverride);
+      this.projectSlug = buildProjectSlug(
+        primaryFolder.uri.fsPath,
+        primaryFolder.name,
+        slugOverride,
+      );
       const hubSecret = hubEnabled ? await getOrCreateHubSecret() : undefined;
 
-      const savedPort = this.context.globalState.get<number>(`workspacemcp.lastPort.${this.projectSlug}`, 0);
+      const savedPort = this.context.globalState.get<number>(
+        `workspacemcp.lastPort.${this.projectSlug}`,
+        0,
+      );
       const preferredPort = configuredPort > 0 ? configuredPort : savedPort;
-      const configuredSessionMode = config.get<"stateless" | "stateful">("mcp.sessionMode", "stateless");
-      const sessionMode = hubEnabled && configuredSessionMode === "stateful" ? "stateless" : configuredSessionMode;
+      const configuredSessionMode = config.get<"stateless" | "stateful">(
+        "mcp.sessionMode",
+        "stateless",
+      );
+      const sessionMode =
+        hubEnabled && configuredSessionMode === "stateful" ? "stateless" : configuredSessionMode;
       if (hubEnabled && configuredSessionMode === "stateful") {
-        this.log.warn("Stateless mode is required when WorkspaceMCP Hub is active; using stateless mode.");
+        this.log.warn(
+          "Stateless mode is required when WorkspaceMCP Hub is active; using stateless mode.",
+        );
       }
       this.hubExposed = this.context.globalState.get<boolean>(
         `workspacemcp.exposed.${this.projectSlug}`,
-        true
+        true,
       );
       const projectIdentity = { slug: this.projectSlug, name: primaryFolder.name };
 
@@ -414,7 +440,10 @@ export class ConnectionService {
         }
       }
       if (configuredPort === 0) {
-        void this.context.globalState.update(`workspacemcp.lastPort.${this.projectSlug}`, this.mcp.port);
+        void this.context.globalState.update(
+          `workspacemcp.lastPort.${this.projectSlug}`,
+          this.mcp.port,
+        );
       }
       this.localConnectorUrl = `http://127.0.0.1:${this.mcp.port}/mcp`;
       this.log.info(`Local MCP connector: ${this.localConnectorUrl}`);
@@ -464,9 +493,13 @@ export class ConnectionService {
             this.connectionMode = "public";
             this.publicProvider = publicProvider;
             usedPublicTunnel = true;
-            this.log.info(`Hub single connector URL: ${this.connectorUrl} (project: ${this.projectSlug})`);
+            this.log.info(
+              `Hub single connector URL: ${this.connectorUrl} (project: ${this.projectSlug})`,
+            );
           } else {
-            this.log.info(`Hub local connector URL: ${this.localConnectorUrl} (project: ${this.projectSlug})`);
+            this.log.info(
+              `Hub local connector URL: ${this.localConnectorUrl} (project: ${this.projectSlug})`,
+            );
           }
           this.startHubHeartbeat();
           this.focusSub?.dispose();
@@ -499,14 +532,14 @@ export class ConnectionService {
                 }
                 this.panel.update();
                 void vscode.window.showWarningMessage(`WorkspaceMCP: ${this.lastWarning}`);
-              }
+              },
             );
             this.connectorUrl = this.tunnel.connectorUrl;
             this.connectionMode = "public";
             this.publicProvider = "cloudflare";
             usedPublicTunnel = true;
             this.log.info(
-              "Cloudflare quick tunnel: development/testing only (200 concurrent request limit; SSE not supported)."
+              "Cloudflare quick tunnel: development/testing only (200 concurrent request limit; SSE not supported).",
             );
           } catch (err: unknown) {
             const message = err instanceof Error ? err.message : String(err);
@@ -516,7 +549,9 @@ export class ConnectionService {
         } else if (authtoken) {
           const staticDomain = resolveNgrokStaticDomain(config.get<string>("ngrok.domain", ""));
           if (staticDomain) {
-            this.log.info(`Static domain: configured (${staticDomainSource(config)}) → ${staticDomain}`);
+            this.log.info(
+              `Static domain: configured (${staticDomainSource(config)}) → ${staticDomain}`,
+            );
           }
 
           try {
@@ -524,7 +559,7 @@ export class ConnectionService {
             this.tunnel = await startNgrokTunnel(
               this.mcp.port,
               { authtoken, staticDomain, allowEphemeralFallback },
-              this.log
+              this.log,
             );
             this.connectorUrl = this.tunnel.connectorUrl;
             this.connectionMode = "public";
@@ -533,8 +568,7 @@ export class ConnectionService {
 
             const ngrokTunnel = this.tunnel as NgrokTunnelHandle;
             if (staticDomain && ngrokTunnel.domainMode === "ephemeral") {
-              this.lastWarning =
-                `Could not bind ngrok static domain "${staticDomain}". Using ephemeral URL instead.`;
+              this.lastWarning = `Could not bind ngrok static domain "${staticDomain}". Using ephemeral URL instead.`;
               this.log.info(this.lastWarning);
             }
           } catch (err: unknown) {
@@ -557,7 +591,11 @@ export class ConnectionService {
       }
 
       this.applyConnectedUi(usedPublicTunnel);
-      this.startHealthLoop();
+      if (usedPublicTunnel) {
+        this.startHealthLoop();
+      } else {
+        this.stopHealthLoop();
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       this.lastError = message;
@@ -684,7 +722,7 @@ export class ConnectionService {
     }
     this.panel.update();
     vscode.window.showInformationMessage(
-      `Generated dedicated project token for "${this.projectSlug}". Use Copy Config or Copy Auth URL to copy it.`
+      `Generated dedicated project token for "${this.projectSlug}". Use Copy Config or Copy Auth URL to copy it.`,
     );
   }
 
@@ -707,6 +745,30 @@ export class ConnectionService {
   }
 
   /** Full MCP URL with a per-connection URL token (never the primary token). */
+  /**
+   * Address for a client: the connector URL on the requested tool profile, optionally with a
+   * dedicated per-client URL token (revocable on its own) for clients that cannot send headers.
+   */
+  async buildClientUrl(options: {
+    label: string;
+    profile: ToolProfile;
+    useUrlToken: boolean;
+  }): Promise<string | undefined> {
+    if (!this.connectorUrl) {
+      return undefined;
+    }
+    const url = profileUrl(this.connectorUrl, options.profile);
+    const requireAuth = vscode.workspace
+      .getConfiguration("workspacemcp")
+      .get<boolean>("mcp.requireAuth", true);
+    if (!options.useUrlToken || !requireAuth) {
+      return url;
+    }
+    const record = await this.services.auth.getOrCreateUrlToken(`${options.label} URL`, "full");
+    await this.syncAuthToHub();
+    return appendTokenToMcpUrl(url, record.token);
+  }
+
   async copyAuthenticatedConnectorUrl(): Promise<void> {
     if (!this.connectorUrl) {
       vscode.window.showWarningMessage("WorkspaceMCP is not connected. Start WorkspaceMCP first.");
@@ -717,7 +779,7 @@ export class ConnectionService {
     const authedUrl = appendTokenToMcpUrl(this.connectorUrl, urlRecord.token);
     await vscode.env.clipboard.writeText(authedUrl);
     vscode.window.showInformationMessage(
-      "Connector URL with dedicated URL token copied. You can revoke it independently from Revoke Client Token."
+      "Connector URL with dedicated URL token copied. You can revoke it independently from Revoke Client Token.",
     );
   }
 
@@ -745,7 +807,7 @@ export class ConnectionService {
     });
     await vscode.env.clipboard.writeText(promptText);
     vscode.window.showInformationMessage(
-      "Starter prompt copied. It contains no password. Add the connector first, then paste this into the chat."
+      "Starter prompt copied. It contains no password. Add the connector first, then paste this into the chat.",
     );
   }
 
@@ -771,7 +833,8 @@ export class ConnectionService {
 
     const meta = CLIENT_CONFIG_META[target];
     const config = vscode.workspace.getConfiguration("workspacemcp");
-    const geminiTrust = target === "gemini" ? config.get<boolean>("clients.geminiTrust", false) : undefined;
+    const geminiTrust =
+      target === "gemini" ? config.get<boolean>("clients.geminiTrust", false) : undefined;
     const configText = buildClientMcpConfig(target, {
       endpointUrl: this.connectorUrl,
       token,
@@ -779,7 +842,7 @@ export class ConnectionService {
     });
     await vscode.env.clipboard.writeText(configText);
     vscode.window.showInformationMessage(
-      `${meta.label} MCP config copied to clipboard. Paste into ${meta.targetFile}.`
+      `${meta.label} MCP config copied to clipboard. Paste into ${meta.targetFile}.`,
     );
   }
 
@@ -810,7 +873,7 @@ export class ConnectionService {
     });
     await vscode.env.clipboard.writeText(configText);
     vscode.window.showInformationMessage(
-      "Low-token Gemini CLI MCP config (lite profile) copied to clipboard. Paste into ~/.gemini/settings.json."
+      "Low-token Gemini CLI MCP config (lite profile) copied to clipboard. Paste into ~/.gemini/settings.json.",
     );
   }
 
@@ -827,7 +890,7 @@ export class ConnectionService {
       const overwrite = await vscode.window.showWarningMessage(
         "GEMINI.md already exists in this workspace. Overwrite it?",
         "Overwrite",
-        "Cancel"
+        "Cancel",
       );
       if (overwrite !== "Overwrite") {
         return;
@@ -838,7 +901,9 @@ export class ConnectionService {
     await vscode.workspace.fs.writeFile(uri, Buffer.from(buildGeminiMdTemplate(), "utf8"));
     const doc = await vscode.workspace.openTextDocument(uri);
     await vscode.window.showTextDocument(doc, { preview: true });
-    vscode.window.showInformationMessage("Created GEMINI.md with WorkspaceMCP best-practice rules.");
+    vscode.window.showInformationMessage(
+      "Created GEMINI.md with WorkspaceMCP best-practice rules.",
+    );
   }
 
   /** Exports a ready-to-upload `vscode-workspacemcp.kplugin` bundle for Kimi. */
@@ -879,7 +944,7 @@ export class ConnectionService {
         {
           title: "Export Kimi Plugin (.kplugin)",
           placeHolder: "Choose how Kimi should authenticate to WorkspaceMCP",
-        }
+        },
       );
       if (!picked) {
         return;
@@ -888,7 +953,7 @@ export class ConnectionService {
     }
 
     const defaultUri = vscode.Uri.file(
-      path.join(os.homedir(), "Downloads", "vscode-workspacemcp.kplugin")
+      path.join(os.homedir(), "Downloads", "vscode-workspacemcp.kplugin"),
     );
     const saveUri = await vscode.window.showSaveDialog({
       defaultUri,
@@ -908,7 +973,7 @@ export class ConnectionService {
 
     const action = await vscode.window.showInformationMessage(
       `Exported ${path.basename(saveUri.fsPath)}! Upload it in Kimi → Plugins → Custom Plugin.`,
-      "Reveal File"
+      "Reveal File",
     );
     if (action === "Reveal File") {
       await vscode.commands.executeCommand("revealFileInOS", saveUri);
@@ -928,7 +993,7 @@ export class ConnectionService {
     const prompt = buildHandoffPrompt(project, { gitBranch, gitStatus });
     await vscode.env.clipboard.writeText(prompt);
     vscode.window.showInformationMessage(
-      "AI handoff prompt copied! Paste it into Grok, Gemini, ChatGPT, or Claude to continue."
+      "AI handoff prompt copied! Paste it into Grok, Gemini, ChatGPT, or Claude to continue.",
     );
   }
 
@@ -974,17 +1039,23 @@ export class ConnectionService {
     const localResult = await probeMcpEndpoint(this.localConnectorUrl, headers);
     if (!localResult.ok) {
       vscode.window.showErrorMessage(
-        `WorkspaceMCP self-test failed (${localResult.layer ?? "local"}): ${localResult.error}`
+        `WorkspaceMCP self-test failed (${localResult.layer ?? "local"}): ${localResult.error}`,
       );
       return;
     }
 
-    const parts = [`Local MCP OK (${localResult.toolCount ?? "?"} tools, ${localResult.latencyMs}ms)`];
-    if (this.connectionMode === "public" && this.connectorUrl && this.connectorUrl !== this.localConnectorUrl) {
+    const parts = [
+      `Local MCP OK (${localResult.toolCount ?? "?"} tools, ${localResult.latencyMs}ms)`,
+    ];
+    if (
+      this.connectionMode === "public" &&
+      this.connectorUrl &&
+      this.connectorUrl !== this.localConnectorUrl
+    ) {
       const tunnelResult = await probeMcpEndpoint(this.connectorUrl, headers);
       if (!tunnelResult.ok) {
         vscode.window.showWarningMessage(
-          `WorkspaceMCP self-test: ${parts[0]}, but ${tunnelResult.layer ?? "tunnel"} failed (${tunnelResult.error}).`
+          `WorkspaceMCP self-test: ${parts[0]}, but ${tunnelResult.layer ?? "tunnel"} failed (${tunnelResult.error}).`,
         );
         return;
       }
@@ -1018,7 +1089,9 @@ export class ConnectionService {
       const gap = now - this.lastHealthTickAt;
       this.lastHealthTickAt = now;
       if (gap > 60_000) {
-        this.log.info(`Sleep/resume detected (${Math.round(gap / 1000)}s gap), probing connection…`);
+        this.log.info(
+          `Sleep/resume detected (${Math.round(gap / 1000)}s gap), probing connection…`,
+        );
       }
       void this.runHealthProbe();
     }, 30_000);
@@ -1037,7 +1110,11 @@ export class ConnectionService {
     if (!this.mcp || !this.localConnectorUrl || this.reconnectingTunnel) {
       return;
     }
-    if (this.connectionMode !== "public" || !this.connectorUrl || this.connectorUrl === this.localConnectorUrl) {
+    if (
+      this.connectionMode !== "public" ||
+      !this.connectorUrl ||
+      this.connectorUrl === this.localConnectorUrl
+    ) {
       return;
     }
 
@@ -1076,7 +1153,7 @@ export class ConnectionService {
         const publicProvider = config.get<PublicTunnelProvider>("public.provider", "ngrok");
         const authtoken = await resolveNgrokAuthtokenSecure(
           this.context,
-          config.get<string>("ngrok.authtoken", "")
+          config.get<string>("ngrok.authtoken", ""),
         );
         const staticDomain = resolveNgrokStaticDomain(config.get<string>("ngrok.domain", ""));
         const sharedToken = await this.services.auth.getToken();
@@ -1136,12 +1213,12 @@ export class ConnectionService {
         this.tunnel = await startCloudflareQuickTunnel(
           this.mcp.port,
           this.log,
-          config.get<string>("cloudflared.path", "")
+          config.get<string>("cloudflared.path", ""),
         );
       } else {
         const authtoken = await resolveNgrokAuthtokenSecure(
           this.context,
-          config.get<string>("ngrok.authtoken", "")
+          config.get<string>("ngrok.authtoken", ""),
         );
         if (!authtoken) {
           throw new Error("ngrok authtoken not configured");
@@ -1152,7 +1229,7 @@ export class ConnectionService {
         this.tunnel = await startNgrokTunnel(
           this.mcp.port,
           { authtoken, staticDomain, allowEphemeralFallback },
-          this.log
+          this.log,
         );
       }
       this.connectorUrl = this.tunnel.connectorUrl;
@@ -1179,7 +1256,9 @@ export class ConnectionService {
     }
   }
 
-  private async getCachedGitSummary(forceRefresh = false): Promise<{ branch?: string; dirty?: boolean }> {
+  private async getCachedGitSummary(
+    forceRefresh = false,
+  ): Promise<{ branch?: string; dirty?: boolean }> {
     const now = Date.now();
     if (!forceRefresh && this.cachedGitSummary && now < this.cachedGitSummary.expiresAt) {
       return this.cachedGitSummary.value;
@@ -1218,7 +1297,7 @@ export class ConnectionService {
             const namedValues = await this.services.auth.listNamedTokenValues();
             const authtoken = await resolveNgrokAuthtokenSecure(
               this.context,
-              config.get<string>("ngrok.authtoken", "")
+              config.get<string>("ngrok.authtoken", ""),
             );
             const hubInfo = await ensureHubRunning({
               extensionPath: this.context.extensionPath,
@@ -1231,7 +1310,10 @@ export class ConnectionService {
               publicProvider: config.get<PublicTunnelProvider>("public.provider", "ngrok"),
               ngrokAuthtoken: authtoken,
               ngrokStaticDomain: resolveNgrokStaticDomain(config.get<string>("ngrok.domain", "")),
-              ngrokAllowEphemeralFallback: config.get<boolean>("ngrok.allowEphemeralFallback", false),
+              ngrokAllowEphemeralFallback: config.get<boolean>(
+                "ngrok.allowEphemeralFallback",
+                false,
+              ),
               cloudflaredPath: config.get<string>("cloudflared.path", ""),
             });
             this.hub = hubInfo;
@@ -1270,7 +1352,10 @@ export class ConnectionService {
       return;
     }
     this.hubExposed = !this.hubExposed;
-    await this.context.globalState.update(`workspacemcp.exposed.${this.projectSlug}`, this.hubExposed);
+    await this.context.globalState.update(
+      `workspacemcp.exposed.${this.projectSlug}`,
+      this.hubExposed,
+    );
     if (this.hub) {
       await setHubProjectExposure(this.hub, this.projectSlug, this.hubExposed);
     }
@@ -1278,7 +1363,7 @@ export class ConnectionService {
     vscode.window.showInformationMessage(
       this.hubExposed
         ? `Project "${this.projectSlug}" is now exposed to AI clients.`
-        : `Project "${this.projectSlug}" is now hidden from AI clients.`
+        : `Project "${this.projectSlug}" is now hidden from AI clients.`,
     );
   }
 

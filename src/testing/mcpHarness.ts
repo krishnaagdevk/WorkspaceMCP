@@ -70,7 +70,7 @@ export class McpTestHarness {
     storageDir: string,
     services: AppServices,
     token: string,
-    server: McpHttpServerHandle
+    server: McpHttpServerHandle,
   ) {
     this.rootDir = rootDir;
     this.workspaceDir = workspaceDir;
@@ -105,9 +105,13 @@ export class McpTestHarness {
     };
     workspace.workspaceFolders = [folder];
 
-    const mockContext = createMockExtensionContext(storageDir) as unknown as vscode.ExtensionContext;
+    const mockContext = createMockExtensionContext(
+      storageDir,
+    ) as unknown as vscode.ExtensionContext;
     const services = AppServices.create(mockContext);
-    await services.bindWorkspace(workspace.workspaceFolders as unknown as readonly vscode.WorkspaceFolder[]);
+    await services.bindWorkspace(
+      workspace.workspaceFolders as unknown as readonly vscode.WorkspaceFolder[],
+    );
 
     const token = await services.auth.ensureToken();
     const log = new Logger({
@@ -128,7 +132,11 @@ export class McpTestHarness {
     return new McpTestHarness(rootDir, workspaceDir, storageDir, services, token, server);
   }
 
-  async rpc(method: string, params: Record<string, unknown> = {}, tokenOverride?: string): Promise<Record<string, unknown>> {
+  async rpc(
+    method: string,
+    params: Record<string, unknown> = {},
+    tokenOverride?: string,
+  ): Promise<Record<string, unknown>> {
     const id = this.nextId++;
     const res = await fetch(this.url, {
       method: "POST",
@@ -152,16 +160,19 @@ export class McpTestHarness {
     return parseRpcPayload(text);
   }
 
-  async listTools(tokenOverride?: string): Promise<Array<{ name: string; description?: string; inputSchema?: unknown }>> {
+  async listTools(
+    tokenOverride?: string,
+  ): Promise<Array<{ name: string; description?: string; inputSchema?: unknown }>> {
     const payload = await this.rpc("tools/list", {}, tokenOverride);
-    const result = payload.result as { tools?: Array<{ name: string; description?: string; inputSchema?: unknown }> } | undefined;
+    const result = payload.result as
+      { tools?: Array<{ name: string; description?: string; inputSchema?: unknown }> } | undefined;
     return result?.tools ?? [];
   }
 
   async callTool(
     name: string,
     args: Record<string, unknown> = {},
-    tokenOverride?: string
+    tokenOverride?: string,
   ): Promise<McpToolCallResult> {
     const payload = await this.rpc("tools/call", { name, arguments: args }, tokenOverride);
     if (payload.error) {

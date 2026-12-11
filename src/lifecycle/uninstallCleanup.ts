@@ -84,7 +84,7 @@ async function pruneStateDb(dbPath: string): Promise<void> {
       (key) =>
         SECRET_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
         key.includes("workspacemcp.hasCompletedSetup") ||
-        key.startsWith(`${EXTENSION_ID}:`)
+        key.startsWith(`${EXTENSION_ID}:`),
     );
     for (const key of keysToDelete) {
       db.run("DELETE FROM ItemTable WHERE key = ?", [key]);

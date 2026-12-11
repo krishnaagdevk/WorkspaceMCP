@@ -1,4 +1,10 @@
-import { ProviderError, type LlmMessage, type LlmProvider, type LlmStreamChunk, type LlmToolSpec } from "../types.js";
+import {
+  ProviderError,
+  type LlmMessage,
+  type LlmProvider,
+  type LlmStreamChunk,
+  type LlmToolSpec,
+} from "../types.js";
 
 export interface OpenAiCompatibleOptions {
   apiKey?: string;
@@ -8,7 +14,7 @@ export interface OpenAiCompatibleOptions {
 }
 
 export async function* parseOpenAiSseLines(
-  lines: AsyncIterable<string>
+  lines: AsyncIterable<string>,
 ): AsyncIterable<LlmStreamChunk> {
   const partialCalls = new Map<number, { id: string; name: string; argsJson: string }>();
 
@@ -80,7 +86,7 @@ export async function* parseOpenAiSseLines(
       } catch (err) {
         throw new ProviderError(
           `Invalid tool_call JSON for ${entry.name}: ${err instanceof Error ? err.message : String(err)}`,
-          false
+          false,
         );
       }
     }
@@ -125,7 +131,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
   async *streamChat(
     messages: LlmMessage[],
     tools: LlmToolSpec[],
-    options: { signal: AbortSignal; maxTokens?: number }
+    options: { signal: AbortSignal; maxTokens?: number },
   ): AsyncIterable<LlmStreamChunk> {
     const mapped = messages.map((m) => {
       if (m.role === "assistant" && m.toolCalls?.length) {
@@ -190,7 +196,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         `OpenAI-compatible error (${res.status}): ${errText.slice(0, 300)}`,
         res.status === 429 || res.status >= 500,
         Number.isFinite(retryAfterMs) ? retryAfterMs : undefined,
-        res.status
+        res.status,
       );
     }
 

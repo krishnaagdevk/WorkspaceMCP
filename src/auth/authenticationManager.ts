@@ -115,7 +115,7 @@ export class AuthenticationManager {
               typeof x === "object" &&
               typeof x.id === "string" &&
               typeof x.name === "string" &&
-              typeof x.token === "string"
+              typeof x.token === "string",
           )
         : [];
     } catch {
@@ -129,7 +129,7 @@ export class AuthenticationManager {
 
   async createNamedToken(
     name: string,
-    options?: { kind?: TokenKind; scope?: TokenScope; expiresAt?: string }
+    options?: { kind?: TokenKind; scope?: TokenScope; expiresAt?: string },
   ): Promise<NamedAuthTokenRecord> {
     const cleanName = name.trim() || "MCP Client";
     const token = `local_${crypto.randomBytes(32).toString("base64url")}`;
@@ -149,7 +149,10 @@ export class AuthenticationManager {
     return record;
   }
 
-  async getOrCreateUrlToken(name: string, scope: TokenScope = "full"): Promise<NamedAuthTokenRecord> {
+  async getOrCreateUrlToken(
+    name: string,
+    scope: TokenScope = "full",
+  ): Promise<NamedAuthTokenRecord> {
     const cleanName = name.trim() || "URL Connector";
     const existing = await this.loadNamedTokens();
     const now = Date.now();
@@ -158,13 +161,57 @@ export class AuthenticationManager {
         r.kind === "url" &&
         !r.isOAuthGrant &&
         r.name === cleanName &&
-        (!r.expiresAt || Date.parse(r.expiresAt) > now)
+        (!r.expiresAt || Date.parse(r.expiresAt) > now),
     );
     if (reusable) {
       registerLiteralSecret(reusable.token);
       return reusable;
     }
     return this.createNamedToken(cleanName, { kind: "url", scope });
+  }
+
+  /** Secret value of one named token (for "copy token" in the token manager). */
+  async getNamedTokenValue(id: string): Promise<string | undefined> {
+    return (await this.loadNamedTokens()).find((r) => r.id === id)?.token;
+  }
+
+  /** Edits metadata only; the secret is unchanged. `expiresAt: null` removes the expiry. */
+  async updateNamedToken(
+    id: string,
+    patch: {
+      name?: string;
+      scope?: TokenScope;
+      profile?: "lite" | "core" | "full" | null;
+      expiresAt?: string | null;
+    },
+  ): Promise<boolean> {
+    const records = await this.loadNamedTokens();
+    const rec = records.find((r) => r.id === id);
+    if (!rec) {
+      return false;
+    }
+    if (patch.name?.trim()) {
+      rec.name = patch.name.trim();
+    }
+    if (patch.scope) {
+      rec.scope = patch.scope;
+    }
+    if (patch.profile !== undefined) {
+      if (patch.profile === null) {
+        delete rec.profile;
+      } else {
+        rec.profile = patch.profile;
+      }
+    }
+    if (patch.expiresAt !== undefined) {
+      if (patch.expiresAt === null) {
+        delete rec.expiresAt;
+      } else {
+        rec.expiresAt = patch.expiresAt;
+      }
+    }
+    await this.saveNamedTokens(records);
+    return true;
   }
 
   async createOAuthGrantToken(opts: {
@@ -204,6 +251,7 @@ export class AuthenticationManager {
       name: r.name,
       kind: r.kind ?? "header",
       scope: r.scope ?? "full",
+      profile: r.profile,
       expiresAt: r.expiresAt,
       isOAuthGrant: r.isOAuthGrant,
       redirectHost: r.redirectHost,
@@ -216,13 +264,15 @@ export class AuthenticationManager {
   async revokeNamedToken(idOrName: string): Promise<boolean> {
     const records = await this.loadNamedTokens();
     const revokedIds = new Set(
-      records.filter((r) => r.id === idOrName || r.name === idOrName).map((r) => r.id)
+      records.filter((r) => r.id === idOrName || r.name === idOrName).map((r) => r.id),
     );
     if (revokedIds.size === 0) {
       return false;
     }
     const filtered = records.filter(
-      (r) => !revokedIds.has(r.id) && !(r.isOAuthGrant && r.issuedFromTokenId && revokedIds.has(r.issuedFromTokenId))
+      (r) =>
+        !revokedIds.has(r.id) &&
+        !(r.isOAuthGrant && r.issuedFromTokenId && revokedIds.has(r.issuedFromTokenId)),
     );
     await this.saveNamedTokens(filtered);
     return true;
@@ -306,11 +356,12 @@ function timingSafeEqual(a: string, b: string): boolean {
 /** For MCP clients (e.g. Claude) that only accept a server URL, not custom headers. */
 export function extractAuthTokenFromQueryWithParam(
   url: URL,
-  options?: { allowLegacyQueryNames?: boolean }
+  options?: { allowLegacyQueryNames?: boolean },
 ): { token: string; paramName: string } | undefined {
-  const keys = options?.allowLegacyQueryNames === false
-    ? ["access_token"]
-    : ["access_token", "token", "api_key"];
+  const keys =
+    options?.allowLegacyQueryNames === false
+      ? ["access_token"]
+      : ["access_token", "token", "api_key"];
   for (const key of keys) {
     const value = url.searchParams.get(key);
     if (value?.trim()) {
@@ -322,7 +373,7 @@ export function extractAuthTokenFromQueryWithParam(
 
 export function extractAuthTokenFromQuery(
   url: URL,
-  options?: { allowLegacyQueryNames?: boolean }
+  options?: { allowLegacyQueryNames?: boolean },
 ): string | undefined {
   return extractAuthTokenFromQueryWithParam(url, options)?.token;
 }
@@ -330,12 +381,9 @@ export function extractAuthTokenFromQuery(
 export function extractAuthToken(
   headers: Record<string, string | string[] | undefined>,
   url: URL,
-  options?: { allowLegacyQueryNames?: boolean }
+  options?: { allowLegacyQueryNames?: boolean },
 ): string | undefined {
-  return (
-    extractAuthTokenFromHeaders(headers) ??
-    extractAuthTokenFromQuery(url, options)
-  );
+  return extractAuthTokenFromHeaders(headers) ?? extractAuthTokenFromQuery(url, options);
 }
 
 export function appendTokenToMcpUrl(baseUrl: string, token: string): string {
@@ -345,7 +393,7 @@ export function appendTokenToMcpUrl(baseUrl: string, token: string): string {
 }
 
 export function extractAuthTokenFromHeaders(
-  headers: Record<string, string | string[] | undefined>
+  headers: Record<string, string | string[] | undefined>,
 ): string | undefined {
   const auth = headers.authorization;
   const authStr = Array.isArray(auth) ? auth[0] : auth;

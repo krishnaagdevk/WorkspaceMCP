@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { adaptSchemaForGemini } from "../schemaAdapters.js";
-import { ProviderError, type LlmMessage, type LlmProvider, type LlmStreamChunk, type LlmToolSpec } from "../types.js";
+import {
+  ProviderError,
+  type LlmMessage,
+  type LlmProvider,
+  type LlmStreamChunk,
+  type LlmToolSpec,
+} from "../types.js";
 
 export interface GeminiProviderOptions {
   apiKey: string;
@@ -71,7 +77,7 @@ export function mapMessagesToGemini(messages: LlmMessage[]): {
 }
 
 export async function* parseGeminiSseLines(
-  lines: AsyncIterable<string>
+  lines: AsyncIterable<string>,
 ): AsyncIterable<LlmStreamChunk> {
   let sawToolCall = false;
   for await (const rawLine of lines) {
@@ -85,7 +91,12 @@ export async function* parseGeminiSseLines(
     }
     const parsed = JSON.parse(payload) as {
       candidates?: Array<{
-        content?: { parts?: Array<{ text?: string; functionCall?: { name: string; args?: Record<string, unknown> } }> };
+        content?: {
+          parts?: Array<{
+            text?: string;
+            functionCall?: { name: string; args?: Record<string, unknown> };
+          }>;
+        };
         finishReason?: string;
       }>;
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
@@ -171,7 +182,7 @@ export class GeminiProvider implements LlmProvider {
   async *streamChat(
     messages: LlmMessage[],
     tools: LlmToolSpec[],
-    options: { signal: AbortSignal; maxTokens?: number }
+    options: { signal: AbortSignal; maxTokens?: number },
   ): AsyncIterable<LlmStreamChunk> {
     const mapped = mapMessagesToGemini(messages);
     const url = `${this.baseUrl}/models/${encodeURIComponent(this.model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(this.options.apiKey)}`;
@@ -205,7 +216,12 @@ export class GeminiProvider implements LlmProvider {
       const errText = await res.text().catch(() => "");
       const retryable = res.status === 429 || res.status === 503 || res.status >= 500;
       const retryAfterMs = parseGeminiRetryDelayMs(errText);
-      throw new ProviderError(`Gemini API error (${res.status}): ${errText.slice(0, 300)}`, retryable, retryAfterMs, res.status);
+      throw new ProviderError(
+        `Gemini API error (${res.status}): ${errText.slice(0, 300)}`,
+        retryable,
+        retryAfterMs,
+        res.status,
+      );
     }
 
     if (!res.body) {

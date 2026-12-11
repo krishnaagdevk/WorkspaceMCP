@@ -3,6 +3,10 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { loadExtensionDevEnv } from "./config/envFile.js";
 import { StatusBarController } from "./ui/statusBar.js";
+import { UsageStatus } from "./ui/usageStatus.js";
+import { ActivityFeed } from "./ui/activityFeed.js";
+import { runSetupWizard } from "./ui/wizard/setupWizard.js";
+import { runTokenManager } from "./ui/tokenManager.js";
 import { ConnectorPanel } from "./ui/connectorPanel.js";
 import type { ConnectionService } from "./connectionService.js";
 import type { AppServices } from "./core/appServices.js";
@@ -11,12 +15,14 @@ import type { FileHistoryController } from "./history/ui/fileHistoryController.j
 let connectionService: ConnectionService | undefined;
 let appServices: AppServices | undefined;
 let fileHistoryController: FileHistoryController | undefined;
+let usageStatus: UsageStatus | undefined;
 let bootPromise: Promise<void> | undefined;
 let workspaceListenersRegistered = false;
 let didAutoStartOnBoot = false;
 
 const statusBar = new StatusBarController();
 const panel = new ConnectorPanel();
+const activityFeed = new ActivityFeed();
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   loadExtensionDevEnv(context.extensionPath, (msg) => {
@@ -34,14 +40,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(
     statusBar,
     panel,
-    vscode.window.registerWebviewViewProvider("workspacemcp.sidebar", panel)
+    vscode.window.registerWebviewViewProvider("workspacemcp.sidebar", panel),
+    activityFeed,
+  );
+  activityFeed.attachView(
+    vscode.window.createTreeView("workspacemcp.activityFeed", {
+      treeDataProvider: activityFeed,
+    }),
   );
 
   registerCommands(context);
 
   const workspaceAutoStart = context.workspaceState.get<boolean>(
     "workspacemcp.autoStartThisWorkspace",
-    false
+    false,
   );
   if (workspaceAutoStart && vscode.workspace.workspaceFolders?.length) {
     void ensureBoot(context)
@@ -59,35 +71,41 @@ function registerCommands(context: vscode.ExtensionContext): void {
     };
 
   context.subscriptions.push(
-    vscode.commands.registerCommand("workspacemcp.open", withBoot(() => connectionService?.showConnectorPanel())),
+    vscode.commands.registerCommand(
+      "workspacemcp.open",
+      withBoot(() => connectionService?.showConnectorPanel()),
+    ),
     vscode.commands.registerCommand(
       "workspacemcp.openInEditor",
-      withBoot(() => connectionService?.showConnectorPanel())
+      withBoot(() => connectionService?.showConnectorPanel()),
     ),
     vscode.commands.registerCommand("workspacemcp.focusSidebar", () =>
-      vscode.commands.executeCommand("workbench.view.extension.workspacemcp")
+      vscode.commands.executeCommand("workbench.view.extension.workspacemcp"),
     ),
     vscode.commands.registerCommand("workspacemcp.openSettings", () =>
-      vscode.commands.executeCommand("workbench.action.openSettings", "@ext:krishnaagarwal.workspacemcp")
+      vscode.commands.executeCommand(
+        "workbench.action.openSettings",
+        "@ext:krishnaagarwal.workspacemcp",
+      ),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.openPermissions",
       withBoot(async () => {
         await vscode.commands.executeCommand("workbench.view.extension.workspacemcp");
         panel.openPermissionsScreen();
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.toggleTurboMode",
-      withBoot(() => connectionService?.toggleTurboMode().then(() => undefined))
+      withBoot(() => connectionService?.toggleTurboMode().then(() => undefined)),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.undoLastEdit",
-      withBoot(() => connectionService?.undoLastEdit())
+      withBoot(() => connectionService?.undoLastEdit()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.redoLastEdit",
-      withBoot(() => connectionService?.redoLastEdit())
+      withBoot(() => connectionService?.redoLastEdit()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.clearSessionApprovals",
@@ -97,9 +115,9 @@ function registerCommands(context: vscode.ExtensionContext): void {
         vscode.window.showInformationMessage(
           count > 0
             ? `Cleared ${count} session approval grant(s).`
-            : "No active session approval grants to clear."
+            : "No active session approval grants to clear.",
         );
-      })
+      }),
     ),
     vscode.commands.registerCommand("workspacemcp.approveAllPending", async () => {
       const { PermissionManager } = await import("./security/permissionManager.js");
@@ -107,7 +125,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
       vscode.window.showInformationMessage(
         approved > 0 || remainingHighRisk > 0
           ? `Approved ${approved} edits. ${remainingHighRisk} high-risk requests still need your decision.`
-          : "No pending approvals waiting."
+          : "No pending approvals waiting.",
       );
     }),
     vscode.commands.registerCommand(
@@ -117,85 +135,102 @@ function registerCommands(context: vscode.ExtensionContext): void {
           const { showStatusMenu } = await import("./ui/statusMenu.js");
           await showStatusMenu(connectionService);
         }
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.start",
-      withBoot(() => connectionService?.start())
+      withBoot(() => connectionService?.start()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.stop",
-      withBoot(() => connectionService?.stop())
+      withBoot(() => connectionService?.stop()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.restart",
-      withBoot(() => connectionService?.restart())
+      withBoot(() => connectionService?.restart()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyConnectorUrl",
-      withBoot(() => connectionService?.copyConnectorUrl())
+      withBoot(() => connectionService?.copyConnectorUrl()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyAuthenticatedConnectorUrl",
-      withBoot(() => connectionService?.copyAuthenticatedConnectorUrl())
+      withBoot(() => connectionService?.copyAuthenticatedConnectorUrl()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyGeminiConfig",
-      withBoot(() => connectionService?.copyClientConfig("gemini"))
+      withBoot(() => connectionService?.copyClientConfig("gemini")),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyGeminiLowTokenConfig",
-      withBoot(() => connectionService?.copyGeminiLowTokenConfig())
+      withBoot(() => connectionService?.copyGeminiLowTokenConfig()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.createGeminiMd",
-      withBoot(() => connectionService?.createGeminiMd())
+      withBoot(() => connectionService?.createGeminiMd()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyClaudeCodeConfig",
-      withBoot(() => connectionService?.copyClientConfig("claudeCode"))
+      withBoot(() => connectionService?.copyClientConfig("claudeCode")),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyCursorConfig",
-      withBoot(() => connectionService?.copyClientConfig("cursor"))
+      withBoot(() => connectionService?.copyClientConfig("cursor")),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyVsCodeConfig",
-      withBoot(() => connectionService?.copyClientConfig("vscode"))
+      withBoot(() => connectionService?.copyClientConfig("vscode")),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyCodexConfig",
-      withBoot(() => connectionService?.copyClientConfig("codex"))
+      withBoot(() => connectionService?.copyClientConfig("codex")),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyKimiConfig",
-      withBoot(() => connectionService?.copyClientConfig("kimi"))
+      withBoot(() => connectionService?.copyClientConfig("kimi")),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.exportKimiPlugin",
-      withBoot(() => connectionService?.exportKimiPlugin())
+      withBoot(() => connectionService?.exportKimiPlugin()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.showConnector",
-      withBoot(() => connectionService?.showConnectorPanel())
+      withBoot(() => connectionService?.showConnectorPanel()),
+    ),
+    vscode.commands.registerCommand(
+      "workspacemcp.manageTokens",
+      withBoot(async () => {
+        if (appServices && connectionService) {
+          await runTokenManager(appServices.auth, connectionService);
+        }
+      }),
+    ),
+    vscode.commands.registerCommand(
+      "workspacemcp.setupWizard",
+      withBoot(async () => {
+        if (connectionService) {
+          await runSetupWizard(connectionService);
+        }
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyHandoffPrompt",
-      withBoot(() => connectionService?.copyHandoffPrompt())
+      withBoot(() => connectionService?.copyHandoffPrompt()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.openProjectContext",
-      withBoot(() => connectionService?.openProjectContextPanel())
+      withBoot(() => connectionService?.openProjectContextPanel()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.testConnection",
-      withBoot(() => connectionService?.testConnection())
+      withBoot(() => connectionService?.testConnection()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.createNamedToken",
       withBoot(async () => {
         const label = await vscode.window.showInputBox({
-          prompt: "Enter a client name for this dedicated token (e.g. Claude, Gemini, Cursor, Codex)",
+          prompt:
+            "Enter a client name for this dedicated token (e.g. Claude, Gemini, Cursor, Codex)",
           placeHolder: "Claude",
         });
         if (!label?.trim()) {
@@ -205,9 +240,9 @@ function registerCommands(context: vscode.ExtensionContext): void {
         await connectionService?.syncAuthToHub();
         await vscode.env.clipboard.writeText(created.token);
         vscode.window.showInformationMessage(
-          `Created token for "${created.name}" and copied it to clipboard. Existing clients are unaffected.`
+          `Created token for "${created.name}" and copied it to clipboard. Existing clients are unaffected.`,
         );
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.revokeNamedToken",
@@ -224,7 +259,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
             detail: t.lastUsedAt ? `Last used: ${t.lastUsedAt}` : `Created: ${t.createdAt}`,
             id: t.id,
           })),
-          { placeHolder: "Select a named client token to revoke" }
+          { placeHolder: "Select a named client token to revoke" },
         );
         if (!pick) {
           return;
@@ -232,11 +267,11 @@ function registerCommands(context: vscode.ExtensionContext): void {
         await appServices!.auth.revokeNamedToken(pick.id);
         await connectionService?.syncAuthToHub();
         vscode.window.showInformationMessage(`Revoked token for "${pick.label}".`);
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.openLocalConnector",
-      withBoot(() => connectionService?.openLocalConnector())
+      withBoot(() => connectionService?.openLocalConnector()),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.copyAuthToken",
@@ -248,9 +283,9 @@ function registerCommands(context: vscode.ExtensionContext): void {
         }
         await vscode.env.clipboard.writeText(token);
         vscode.window.showInformationMessage(
-          "WorkspaceMCP MCP authentication token copied to clipboard."
+          "WorkspaceMCP MCP authentication token copied to clipboard.",
         );
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.regenerateAuthToken",
@@ -258,7 +293,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
         const confirm = await vscode.window.showWarningMessage(
           "Regenerating invalidates the current token. All MCP clients must be updated. Continue?",
           { modal: true },
-          "Regenerate"
+          "Regenerate",
         );
         if (confirm !== "Regenerate") {
           return;
@@ -272,10 +307,10 @@ function registerCommands(context: vscode.ExtensionContext): void {
         });
         await connectionService?.syncAuthToHub();
         vscode.window.showInformationMessage(
-          "Authentication token regenerated. Use WorkspaceMCP: Copy MCP Authentication Token to configure clients."
+          "Authentication token regenerated. Use WorkspaceMCP: Copy MCP Authentication Token to configure clients.",
         );
         await connectionService?.restart();
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.configureNgrok",
@@ -290,37 +325,36 @@ function registerCommands(context: vscode.ExtensionContext): void {
         });
         if (token?.trim()) {
           await storeNgrokAuthtoken(context, token);
-          vscode.window.showInformationMessage("ngrok authtoken saved securely. Restart WorkspaceMCP to apply.");
+          vscode.window.showInformationMessage(
+            "ngrok authtoken saved securely. Restart WorkspaceMCP to apply.",
+          );
         }
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.viewAuditLog",
       withBoot(async () => {
         const { openAuditLogPanel } = await import("./ui/auditView.js");
         await openAuditLogPanel(appServices!.audit);
-      })
+      }),
     ),
-    vscode.commands.registerCommand(
-      "workspacemcp.copyAgentInstructions",
-      async () => {
-        const { listAgentTemplates } = await import("./context/agentTemplates.js");
-        const templates = listAgentTemplates();
-        const picked = await vscode.window.showQuickPick(
-          templates.map((t) => ({
-            label: t.label,
-            description: `Paste into ${t.pasteWhere}`,
-            template: t,
-          })),
-          { placeHolder: "Copy instructions for…" }
-        );
-        if (!picked) {
-          return;
-        }
-        await vscode.env.clipboard.writeText(picked.template.instructions);
-        vscode.window.showInformationMessage(`Copied. Paste into ${picked.template.pasteWhere}.`);
+    vscode.commands.registerCommand("workspacemcp.copyAgentInstructions", async () => {
+      const { listAgentTemplates } = await import("./context/agentTemplates.js");
+      const templates = listAgentTemplates();
+      const picked = await vscode.window.showQuickPick(
+        templates.map((t) => ({
+          label: t.label,
+          description: `Paste into ${t.pasteWhere}`,
+          template: t,
+        })),
+        { placeHolder: "Copy instructions for…" },
+      );
+      if (!picked) {
+        return;
       }
-    ),
+      await vscode.env.clipboard.writeText(picked.template.instructions);
+      vscode.window.showInformationMessage(`Copied. Paste into ${picked.template.pasteWhere}.`);
+    }),
     vscode.commands.registerCommand(
       "workspacemcp.exportProjectMemory",
       withBoot(async () => {
@@ -335,12 +369,15 @@ function registerCommands(context: vscode.ExtensionContext): void {
         await fsPromises.mkdir(dir, { recursive: true });
         await fsPromises.writeFile(target, md, "utf8");
         vscode.window.showInformationMessage("Exported project memory to .workspacemcp/context.md");
-      })
+      }),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.clearAuditLog",
       withBoot(async () => {
-        const confirm = await vscode.window.showWarningMessage("Clear WorkspaceMCP audit log?", "Clear");
+        const confirm = await vscode.window.showWarningMessage(
+          "Clear WorkspaceMCP audit log?",
+          "Clear",
+        );
         if (confirm === "Clear") {
           await appServices!.audit.clear();
           await appServices!.audit.record({
@@ -350,45 +387,54 @@ function registerCommands(context: vscode.ExtensionContext): void {
             detail: "Audit log cleared by user",
           });
         }
-      })
+      }),
     ),
     vscode.commands.registerCommand("workspacemcp.history.showForFile", (uri?: vscode.Uri) =>
-      withBoot(() => fileHistoryController?.showForFile(uri))()
+      withBoot(() => fileHistoryController?.showForFile(uri))(),
+    ),
+    vscode.commands.registerCommand("workspacemcp.activity.pause", () => activityFeed.pause()),
+    vscode.commands.registerCommand("workspacemcp.activity.resume", () => activityFeed.resume()),
+    vscode.commands.registerCommand("workspacemcp.activity.clear", () => activityFeed.clear()),
+    vscode.commands.registerCommand("workspacemcp.showUsage", () =>
+      withBoot(() => usageStatus?.show())(),
+    ),
+    vscode.commands.registerCommand("workspacemcp.reviewChanges", () =>
+      withBoot(() => fileHistoryController?.reviewChanges())(),
     ),
     vscode.commands.registerCommand("workspacemcp.history.toggleScope", () =>
-      withBoot(() => fileHistoryController?.toggleScope())()
+      withBoot(() => fileHistoryController?.toggleScope())(),
     ),
     vscode.commands.registerCommand("workspacemcp.history.diffWithPrevious", (node) =>
-      withBoot(() => fileHistoryController?.diffWithPrevious(node))()
+      withBoot(() => fileHistoryController?.diffWithPrevious(node))(),
     ),
     vscode.commands.registerCommand("workspacemcp.history.diffWithWorkingCopy", (node) =>
-      withBoot(() => fileHistoryController?.diffWithWorkingCopy(node))()
+      withBoot(() => fileHistoryController?.diffWithWorkingCopy(node))(),
     ),
     vscode.commands.registerCommand("workspacemcp.history.restoreVersion", (node) =>
-      withBoot(() => fileHistoryController?.restoreVersion(node))()
+      withBoot(() => fileHistoryController?.restoreVersion(node))(),
     ),
     vscode.commands.registerCommand("workspacemcp.history.revertHunk", (node) =>
-      withBoot(() => fileHistoryController?.revertHunk(node))()
+      withBoot(() => fileHistoryController?.revertHunk(node))(),
     ),
     vscode.commands.registerCommand("workspacemcp.history.redoRevision", (node) =>
-      withBoot(() => fileHistoryController?.redoRevision(node))()
+      withBoot(() => fileHistoryController?.redoRevision(node))(),
     ),
     vscode.commands.registerCommand("workspacemcp.toggleProjectExposure", () =>
-      withBoot(() => connectionService?.toggleProjectExposure())()
+      withBoot(() => connectionService?.toggleProjectExposure())(),
     ),
     vscode.commands.registerCommand("workspacemcp.openWorktree", () =>
-      withBoot(() => connectionService?.openWorktreeAsProject())()
+      withBoot(() => connectionService?.openWorktreeAsProject())(),
     ),
     vscode.commands.registerCommand("workspacemcp.copySetupPrompt", () =>
-      withBoot(() => connectionService?.copySetupPrompt())()
+      withBoot(() => connectionService?.copySetupPrompt())(),
     ),
     vscode.commands.registerCommand(
       "workspacemcp.history.revertLatestHunk",
       (relPath: string, hunkIndex: number) =>
-        withBoot(() => fileHistoryController?.revertLatestHunkByPath(relPath, hunkIndex))()
+        withBoot(() => fileHistoryController?.revertLatestHunkByPath(relPath, hunkIndex))(),
     ),
     vscode.commands.registerCommand("workspacemcp.history.copyPatch", (node) =>
-      withBoot(() => fileHistoryController?.copyPatch(node))()
+      withBoot(() => fileHistoryController?.copyPatch(node))(),
     ),
     vscode.commands.registerCommand("workspacemcp.setAgentApiKey", async () => {
       const { AGENT_SECRET_KEYS } = await import("./agent/createProvider.js");
@@ -399,7 +445,7 @@ function registerCommands(context: vscode.ExtensionContext): void {
           { label: "Kimi (Moonshot)", id: "kimi" as const },
           { label: "OpenAI-compatible", id: "openai-compatible" as const },
         ],
-        { title: "Select provider for API key" }
+        { title: "Select provider for API key" },
       );
       if (!picked) {
         return;
@@ -411,9 +457,11 @@ function registerCommands(context: vscode.ExtensionContext): void {
       });
       if (key?.trim()) {
         await context.secrets.store(AGENT_SECRET_KEYS[picked.id], key.trim());
-        vscode.window.showInformationMessage(`Saved ${picked.label} API key securely in SecretStorage.`);
+        vscode.window.showInformationMessage(
+          `Saved ${picked.label} API key securely in SecretStorage.`,
+        );
       }
-    })
+    }),
   );
 }
 
@@ -445,15 +493,19 @@ async function ensureBoot(context: vscode.ExtensionContext): Promise<void> {
     if (vscode.workspace.workspaceFolders?.length) {
       await appServices.bindWorkspace(vscode.workspace.workspaceFolders);
     }
+    activityFeed.bind(appServices.activity);
+    usageStatus?.dispose();
+    usageStatus = new UsageStatus(appServices.usage);
+    context.subscriptions.push(usageStatus);
     fileHistoryController = new FileHistoryController(context, appServices);
     context.subscriptions.push(fileHistoryController);
     const agentChatProvider = new AgentChatWebviewProvider(
       context,
       appServices,
-      new Logger("WorkspaceMCP Agent")
+      new Logger("WorkspaceMCP Agent"),
     );
     context.subscriptions.push(
-      vscode.window.registerWebviewViewProvider("workspacemcp.agentChat", agentChatProvider)
+      vscode.window.registerWebviewViewProvider("workspacemcp.agentChat", agentChatProvider),
     );
     connectionService = new ConnectionService(context, appServices, statusBar, panel);
     panel.bindContext(context, connectionService);
@@ -479,7 +531,7 @@ async function ensureBoot(context: vscode.ExtensionContext): Promise<void> {
               await storeNgrokAuthtoken(context, fromSetting);
             })();
           }
-        })
+        }),
       );
     }
   })().catch((err) => {
@@ -501,7 +553,7 @@ async function bootstrapAfterSidebarOpen(context: vscode.ExtensionContext): Prom
   const config = vscode.workspace.getConfiguration("workspacemcp");
   const workspaceAutoStart = context.workspaceState.get<boolean>(
     "workspacemcp.autoStartThisWorkspace",
-    false
+    false,
   );
 
   if (!didAutoStartOnBoot && hasFolders && workspaceAutoStart) {
@@ -511,7 +563,7 @@ async function bootstrapAfterSidebarOpen(context: vscode.ExtensionContext): Prom
       void vscode.window
         .showInformationMessage(
           "WorkspaceMCP auto-started with a public tunnel for this folder.",
-          "Stop"
+          "Stop",
         )
         .then((choice) => {
           if (choice === "Stop") {

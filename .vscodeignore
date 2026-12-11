@@ -34,3 +34,4 @@ node_modules/**/CHANGELOG.md
 node_modules/**/*.map
 docs/**
 .github/**
+evals/**

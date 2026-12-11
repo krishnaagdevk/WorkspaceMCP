@@ -40,7 +40,10 @@ describe("parseStructuredFailures", () => {
   });
 
   it("caps failures at 30 and truncates long messages to 500 chars", () => {
-    const many = Array.from({ length: 40 }, (_, i) => `src/f${i}.ts(1,1): error TS1000: ${"x".repeat(600)}`).join("\n");
+    const many = Array.from(
+      { length: 40 },
+      (_, i) => `src/f${i}.ts(1,1): error TS1000: ${"x".repeat(600)}`,
+    ).join("\n");
     const parsed = parseStructuredFailures(many, "");
     assert.equal(parsed.length, 30);
     assert.ok(parsed[0].message.length <= 500);

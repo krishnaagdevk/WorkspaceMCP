@@ -49,12 +49,13 @@ describe("Test 6: MCP HTTP client integration", () => {
         async ({ path: rel }) => {
           const text = await fsApi.readFileIfExists(rel);
           return { content: [{ type: "text", text: text ?? "NOT_FOUND" }] };
-        }
+        },
       );
-      let transport!: StreamableHTTPServerTransport;
-      transport = new StreamableHTTPServerTransport({
+      const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
-        onsessioninitialized: (id) => sessions.set(id, { transport }),
+        onsessioninitialized: (id) => {
+          sessions.set(id, { transport });
+        },
       });
       transport.onclose = () => {
         if (transport.sessionId) {
@@ -75,7 +76,7 @@ describe("Test 6: MCP HTTP client integration", () => {
 
       const token = extractAuthToken(
         req.headers as Record<string, string | string[] | undefined>,
-        url
+        url,
       );
       if (!token || !timingSafeEqualStrings(token, mcpToken)) {
         res.writeHead(401, { "Content-Type": "application/json" });
@@ -116,12 +117,18 @@ describe("Test 6: MCP HTTP client integration", () => {
 
   it("rejects unauthenticated MCP requests", async () => {
     const url = new URL(`http://127.0.0.1:${port}/mcp`);
-    const res = await fetch(url, { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } });
+    const res = await fetch(url, {
+      method: "POST",
+      body: "{}",
+      headers: { "Content-Type": "application/json" },
+    });
     assert.equal(res.status, 401);
   });
 
   it("lists tools and reads a file via MCP", async () => {
-    const url = new URL(`http://127.0.0.1:${port}/mcp?access_token=${encodeURIComponent(mcpToken)}`);
+    const url = new URL(
+      `http://127.0.0.1:${port}/mcp?access_token=${encodeURIComponent(mcpToken)}`,
+    );
     const client = new Client({ name: "ci-client", version: "0.0.0" });
     const transport = new StreamableHTTPClientTransport(url);
     await client.connect(transport);

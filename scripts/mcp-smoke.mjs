@@ -30,7 +30,7 @@ async function main() {
       { inputSchema: { path: z.string() } },
       async ({ path: p }) => ({
         content: [{ type: "text", text: await readFileRelative(p) }],
-      })
+      }),
     );
     return server;
   };

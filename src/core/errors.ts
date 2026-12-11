@@ -33,7 +33,7 @@ export type WorkspaceMCPErrorCode = (typeof ALL_WORKSPACEMCP_ERROR_CODES)[number
 export class WorkspaceMCPError extends Error {
   constructor(
     public readonly code: WorkspaceMCPErrorCode,
-    message: string
+    message: string,
   ) {
     super(message);
     this.name = "WorkspaceMCPError";
@@ -123,7 +123,7 @@ export function toWorkspaceMCPError(err: unknown): WorkspaceMCPError {
   }
   if (
     /old_string|out of range|Invalid line range|Patch |Invalid URL|Only http|Destination is not allowed|Only localhost|too complex|not a directory/i.test(
-      message
+      message,
     )
   ) {
     return new WorkspaceMCPError("INVALID_ARGUMENT", message);

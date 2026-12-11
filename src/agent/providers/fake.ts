@@ -15,7 +15,7 @@ export class FakeLlmProvider implements LlmProvider {
   async *streamChat(
     messages: LlmMessage[],
     _tools: LlmToolSpec[],
-    options: { signal: AbortSignal }
+    options: { signal: AbortSignal },
   ): AsyncIterable<LlmStreamChunk> {
     this.recordedMessages.push(messages.map((m) => ({ ...m })));
     const turn = this.turns[this.idx++];

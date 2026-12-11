@@ -34,7 +34,7 @@ export function applySurgicalEdit(
   content: string,
   oldString: string,
   newString: string,
-  replaceAll = false
+  replaceAll = false,
 ): SurgicalEditResult {
   if (!oldString) {
     throw new Error("old_string must not be empty for edit_file. Use create_file for new files.");
@@ -51,7 +51,7 @@ function applySurgicalEditInternal(
   oldString: string,
   newString: string,
   replaceAll: boolean,
-  allowPrefixStrip: boolean
+  allowPrefixStrip: boolean,
 ): SurgicalEditResult {
   const normalizedContent = content.replace(/\r\n/g, "\n");
   const normalizedOld = oldString.replace(/\r\n/g, "\n");
@@ -65,7 +65,7 @@ function applySurgicalEditInternal(
   if (exactCount > 0) {
     if (!replaceAll && exactCount > 1) {
       throw new Error(
-        `old_string matched ${exactCount} locations. Include more surrounding context or set replace_all: true.`
+        `old_string matched ${exactCount} locations. Include more surrounding context or set replace_all: true.`,
       );
     }
     if (replaceAll) {
@@ -94,7 +94,7 @@ function applySurgicalEditInternal(
             strippedOld,
             strippedNew,
             replaceAll,
-            false
+            false,
           );
           return { ...retried, prefixesStripped: true };
         }
@@ -191,7 +191,7 @@ function countOccurrences(haystack: string, needle: string): number {
 
 function findLineTrimmedMatch(
   content: string,
-  search: string
+  search: string,
 ): { start: number; end: number } | undefined {
   const contentLines = content.split("\n");
   const searchLines = search.split("\n");
@@ -232,7 +232,7 @@ function findLineTrimmedMatch(
 export function applyInsertLines(
   content: string,
   afterLine: number,
-  text: string
+  text: string,
 ): { newContent: string; addedLines: number } {
   const useCrlf = content.includes("\r\n");
   const hadTrailingNewline = content.endsWith("\n");
@@ -247,11 +247,7 @@ export function applyInsertLines(
   if (insertLines.length > 1 && insertLines[insertLines.length - 1] === "") {
     insertLines.pop();
   }
-  const updatedLines = [
-    ...lines.slice(0, afterLine),
-    ...insertLines,
-    ...lines.slice(afterLine),
-  ];
+  const updatedLines = [...lines.slice(0, afterLine), ...insertLines, ...lines.slice(afterLine)];
   let joined = updatedLines.join("\n");
   if (hadTrailingNewline && !joined.endsWith("\n")) {
     joined += "\n";
@@ -267,7 +263,7 @@ export function applyReplaceRange(
   startLine: number,
   endLine: number,
   newText: string,
-  expectedOldText?: string
+  expectedOldText?: string,
 ): { newContent: string; replacedLines: number; newLines: number } {
   const useCrlf = content.includes("\r\n");
   const hadTrailingNewline = content.endsWith("\n");
@@ -276,14 +272,16 @@ export function applyReplaceRange(
     lines.pop();
   }
   if (startLine < 1 || endLine < startLine || endLine > lines.length) {
-    throw new Error(`Invalid line range ${startLine}..${endLine} for file with ${lines.length} lines.`);
+    throw new Error(
+      `Invalid line range ${startLine}..${endLine} for file with ${lines.length} lines.`,
+    );
   }
   const currentSlice = lines.slice(startLine - 1, endLine).join("\n");
   if (expectedOldText !== undefined) {
     const normExpected = expectedOldText.replace(/\r\n/g, "\n").replace(/\n$/, "");
     if (currentSlice !== normExpected) {
       throw new Error(
-        `expected_old_text did not match lines ${startLine}-${endLine}. Current range:\n${currentSlice}`
+        `expected_old_text did not match lines ${startLine}-${endLine}. Current range:\n${currentSlice}`,
       );
     }
   }
@@ -354,7 +352,11 @@ export function parseBeginPatch(patchText: string): PatchOperation[] {
         }
         i++;
       }
-      ops.push({ type: "add", path: filePath, content: added.length > 0 ? `${added.join("\n")}\n` : "" });
+      ops.push({
+        type: "add",
+        path: filePath,
+        content: added.length > 0 ? `${added.join("\n")}\n` : "",
+      });
       continue;
     }
 
@@ -437,7 +439,7 @@ function normalizeUnicodeLine(line: string): string {
  */
 export function applyPatchHunksDetailed(
   content: string,
-  hunks: PatchHunk[]
+  hunks: PatchHunk[],
 ): { content: string; matchLevels: PatchMatchLevel[] } {
   const useCrlf = content.includes("\r\n");
   const hadTrailingNewline = content.endsWith("\n");
@@ -468,7 +470,7 @@ export function applyPatchHunksDetailed(
         throw new Error(
           `Patch contextHeader '${hunk.contextHeader}' matched multiple lines: ${headerMatches
             .map((i) => i + 1)
-            .join(", ")}.`
+            .join(", ")}.`,
         );
       }
       const insertAt = headerMatches[0] + 1;
@@ -504,7 +506,7 @@ export function applyPatchHunksDetailed(
         throw new Error(
           `Patch hunk matched multiple locations (lines ${candidates
             .map((c) => c + 1)
-            .join(", ")}). Include more context.`
+            .join(", ")}). Include more context.`,
         );
       }
       if (candidates.length === 1) {
@@ -516,16 +518,12 @@ export function applyPatchHunksDetailed(
 
     if (matchIdx === -1 || !matchedLevel) {
       throw new Error(
-        `Patch hunk failed to match${hunk.contextHeader ? ` near '${hunk.contextHeader}'` : ""}.`
+        `Patch hunk failed to match${hunk.contextHeader ? ` near '${hunk.contextHeader}'` : ""}.`,
       );
     }
 
     matchLevels.push(matchedLevel);
-    lines = [
-      ...lines.slice(0, matchIdx),
-      ...newSeq,
-      ...lines.slice(matchIdx + oldSeq.length),
-    ];
+    lines = [...lines.slice(0, matchIdx), ...newSeq, ...lines.slice(matchIdx + oldSeq.length)];
   }
 
   let joined = lines.join("\n");
@@ -549,7 +547,7 @@ function findAllSubsequences(
   lines: string[],
   seq: string[],
   startIndex: number,
-  normalize: (s: string) => string
+  normalize: (s: string) => string,
 ): number[] {
   const matches: number[] = [];
   const normSeq = seq.map(normalize);
@@ -618,7 +616,11 @@ export class EditHistoryStore {
   private dirty = false;
   private totalBytes = 0;
 
-  constructor(maxEntries = 30, storageFilePath?: string, maxTotalBytes = DEFAULT_MAX_HISTORY_BYTES) {
+  constructor(
+    maxEntries = 30,
+    storageFilePath?: string,
+    maxTotalBytes = DEFAULT_MAX_HISTORY_BYTES,
+  ) {
     this.maxEntries = maxEntries;
     this.maxTotalBytes = maxTotalBytes;
     this.storageFilePath = storageFilePath;
@@ -678,18 +680,24 @@ export class EditHistoryStore {
       const parsed = JSON.parse(raw) as unknown;
       if (Array.isArray(parsed)) {
         this.stack.push(
-          ...parsed.filter((item) => this.isValidSnapshot(item) && !isSensitivePath(item.path)).slice(-this.maxEntries)
+          ...parsed
+            .filter((item) => this.isValidSnapshot(item) && !isSensitivePath(item.path))
+            .slice(-this.maxEntries),
         );
       } else if (parsed && typeof parsed === "object") {
         const obj = parsed as { undo?: unknown; redo?: unknown };
         if (Array.isArray(obj.undo)) {
           this.stack.push(
-            ...obj.undo.filter((item) => this.isValidSnapshot(item) && !isSensitivePath(item.path)).slice(-this.maxEntries)
+            ...obj.undo
+              .filter((item) => this.isValidSnapshot(item) && !isSensitivePath(item.path))
+              .slice(-this.maxEntries),
           );
         }
         if (Array.isArray(obj.redo)) {
           this.redoStack.push(
-            ...obj.redo.filter((item) => this.isValidSnapshot(item) && !isSensitivePath(item.path)).slice(-this.maxEntries)
+            ...obj.redo
+              .filter((item) => this.isValidSnapshot(item) && !isSensitivePath(item.path))
+              .slice(-this.maxEntries),
           );
         }
       }

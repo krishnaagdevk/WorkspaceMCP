@@ -47,9 +47,8 @@ export async function gatherEnvironmentInfo(workspace: WorkspaceManager): Promis
 
 async function runVersionCommand(command: string): Promise<string | null> {
   return new Promise((resolve) => {
-    const shell = process.platform === "win32" ? process.env.ComSpec ?? "cmd.exe" : "/bin/sh";
-    const args =
-      process.platform === "win32" ? ["/d", "/s", "/c", command] : ["-c", command];
+    const shell = process.platform === "win32" ? (process.env.ComSpec ?? "cmd.exe") : "/bin/sh";
+    const args = process.platform === "win32" ? ["/d", "/s", "/c", command] : ["-c", command];
     const child = spawn(shell, args, {
       windowsHide: true,
       env: { PATH: process.env.PATH, Path: process.env.Path },

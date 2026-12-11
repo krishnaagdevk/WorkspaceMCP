@@ -1,4 +1,10 @@
-import { ProviderError, type LlmMessage, type LlmProvider, type LlmStreamChunk, type LlmToolSpec } from "../types.js";
+import {
+  ProviderError,
+  type LlmMessage,
+  type LlmProvider,
+  type LlmStreamChunk,
+  type LlmToolSpec,
+} from "../types.js";
 
 export interface AnthropicProviderOptions {
   apiKey: string;
@@ -7,7 +13,7 @@ export interface AnthropicProviderOptions {
 }
 
 export async function* parseAnthropicSseLines(
-  lines: AsyncIterable<string>
+  lines: AsyncIterable<string>,
 ): AsyncIterable<LlmStreamChunk> {
   let currentTool: { id: string; name: string; jsonBuf: string } | undefined;
   let sawTool = false;
@@ -98,7 +104,7 @@ export class AnthropicProvider implements LlmProvider {
   async *streamChat(
     messages: LlmMessage[],
     tools: LlmToolSpec[],
-    options: { signal: AbortSignal; maxTokens?: number }
+    options: { signal: AbortSignal; maxTokens?: number },
   ): AsyncIterable<LlmStreamChunk> {
     const systemText = messages
       .filter((m) => m.role === "system")
@@ -157,7 +163,7 @@ export class AnthropicProvider implements LlmProvider {
         `Anthropic API error (${res.status}): ${errText.slice(0, 300)}`,
         res.status === 429 || res.status >= 500,
         undefined,
-        res.status
+        res.status,
       );
     }
 

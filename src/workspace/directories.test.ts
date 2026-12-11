@@ -39,7 +39,7 @@ describe("directories", () => {
   it("rejects directory create when path is a file", async () => {
     await assert.rejects(
       () => missingDirectoryChain(fsApi, "src/services/auth/keep.ts"),
-      /existing file/
+      /existing file/,
     );
   });
 
@@ -52,7 +52,7 @@ describe("directories", () => {
     await fsApi.createFileWithParentsAtomic(
       "src/services/email/email_service.py",
       "class EmailService: pass",
-      ["src/services/email"]
+      ["src/services/email"],
     );
     const content = await fsApi.readFile("src/services/email/email_service.py");
     assert.match(content, /EmailService/);
@@ -60,9 +60,7 @@ describe("directories", () => {
 
   it("createDirectoriesAtomic rolls back on failure", async () => {
     await fs.writeFile(fsApi.absolutePathForRelative("src/blocker"), "not-a-dir", "utf8");
-    await assert.rejects(() =>
-      fsApi.createDirectoriesAtomic(["src/blocker", "src/blocker/sub"])
-    );
+    await assert.rejects(() => fsApi.createDirectoriesAtomic(["src/blocker", "src/blocker/sub"]));
     assert.equal(await directoryExists(fsApi, "src/blocker/sub"), false);
   });
 
@@ -86,9 +84,6 @@ describe("directories", () => {
   });
 
   it("rejects path traversal for create_directory", async () => {
-    await assert.rejects(
-      () => missingDirectoryChain(fsApi, "../../outside"),
-      WorkspacePathError
-    );
+    await assert.rejects(() => missingDirectoryChain(fsApi, "../../outside"), WorkspacePathError);
   });
 });

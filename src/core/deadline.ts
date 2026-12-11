@@ -45,7 +45,7 @@ export function withDeadline<T>(
   toolName: string,
   ms: number,
   fn: (signal: AbortSignal) => Promise<T>,
-  options?: { signal?: AbortSignal; maxTotalWithApprovalMs?: number }
+  options?: { signal?: AbortSignal; maxTotalWithApprovalMs?: number },
 ): Promise<T> {
   const controller = new AbortController();
   const externalSignal = options?.signal;
@@ -53,7 +53,9 @@ export function withDeadline<T>(
   if (externalSignal) {
     if (externalSignal.aborted) {
       controller.abort(externalSignal.reason);
-      return Promise.reject(new WorkspaceMCPError("TIMEOUT", `Tool ${toolName} aborted because client disconnected.`));
+      return Promise.reject(
+        new WorkspaceMCPError("TIMEOUT", `Tool ${toolName} aborted because client disconnected.`),
+      );
     }
   }
 
@@ -61,7 +63,9 @@ export function withDeadline<T>(
     const onExternalAbort = () => controller.abort(externalSignal?.reason);
     externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
     return deadlineStorage
-      .run({ signal: controller.signal, pause: () => {}, resume: () => {} }, () => fn(controller.signal))
+      .run({ signal: controller.signal, pause: () => {}, resume: () => {} }, () =>
+        fn(controller.signal),
+      )
       .finally(() => externalSignal?.removeEventListener("abort", onExternalAbort));
   }
 
@@ -99,7 +103,9 @@ export function withDeadline<T>(
     };
 
     const onExternalAbort = () => {
-      fail(new WorkspaceMCPError("TIMEOUT", `Tool ${toolName} aborted because client disconnected.`));
+      fail(
+        new WorkspaceMCPError("TIMEOUT", `Tool ${toolName} aborted because client disconnected.`),
+      );
     };
     externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
 
@@ -135,8 +141,8 @@ export function withDeadline<T>(
         fail(
           new WorkspaceMCPError(
             "APPROVAL_PENDING",
-            `Tool ${toolName} exceeded ${Math.round(maxTotalMs / 1000)}s waiting for approval.`
-          )
+            `Tool ${toolName} exceeded ${Math.round(maxTotalMs / 1000)}s waiting for approval.`,
+          ),
         );
         return;
       }
@@ -144,8 +150,8 @@ export function withDeadline<T>(
         fail(
           new WorkspaceMCPError(
             "APPROVAL_PENDING",
-            `Tool ${toolName} exceeded ${Math.round(maxTotalMs / 1000)}s waiting for approval.`
-          )
+            `Tool ${toolName} exceeded ${Math.round(maxTotalMs / 1000)}s waiting for approval.`,
+          ),
         );
       }, capRemaining);
       approvalCapTimer.unref?.();
@@ -184,7 +190,7 @@ export function withDeadline<T>(
           settled = true;
           cleanup();
           reject(err);
-        }
+        },
       );
   });
 }

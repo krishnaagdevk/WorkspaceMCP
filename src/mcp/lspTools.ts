@@ -20,7 +20,7 @@ import { extractFallbackSymbols } from "../workspace/symbolFallback.js";
 function toWorkspaceRelative(ctx: ToolHandlersContext, fsPath: string): string | undefined {
   for (const root of ctx.workspace.roots) {
     const rel = path.relative(root.path, fsPath);
-    if (!rel.startsWith("..") && !path.isAbsolute(rel)) {
+    if (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)) {
       const normalized = rel.replace(/\\/g, "/");
       return ctx.workspace.roots.length > 1 ? `${root.name}/${normalized}` : normalized;
     }
@@ -34,9 +34,10 @@ function symbolKindName(kind: vscode.SymbolKind): string {
 
 function flattenSymbols(
   symbols: Array<vscode.DocumentSymbol | vscode.SymbolInformation>,
-  depth = 0
+  depth = 0,
 ): Array<{ name: string; kind: string; line: number; endLine: number; depth: number }> {
-  const out: Array<{ name: string; kind: string; line: number; endLine: number; depth: number }> = [];
+  const out: Array<{ name: string; kind: string; line: number; endLine: number; depth: number }> =
+    [];
   for (const sym of symbols) {
     if ("range" in sym) {
       out.push({
@@ -67,7 +68,7 @@ function flattenSymbols(
 
 function formatLocationList(
   ctx: ToolHandlersContext,
-  locations: Array<vscode.Location | vscode.LocationLink>
+  locations: Array<vscode.Location | vscode.LocationLink>,
 ): Array<{ path: string; line: number; character: number }> {
   const results: Array<{ path: string; line: number; character: number }> = [];
   for (const loc of locations) {
@@ -91,7 +92,7 @@ function formatLocationList(
 
 async function resolveUriForWorkspacePath(
   ctx: ToolHandlersContext,
-  filePath: string
+  filePath: string,
 ): Promise<{ uri: vscode.Uri; displayPath: string }> {
   const resolved = await ctx.services.security.validateRead(filePath);
   const classification = ctx.services.security.classify(resolved.displayPath);
@@ -127,7 +128,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         const symbols = raw ? flattenSymbols(raw) : [];
         return okJson({ path: displayPath, count: symbols.length, symbols });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -146,15 +147,13 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
       return runTool(ctx, "lsp_go_to_definition", `${filePath}:${line}:${character}`, async () => {
         const { uri } = await resolveUriForWorkspacePath(ctx, filePath);
         const pos = new vscode.Position(line - 1, character - 1);
-        const raw = await vscode.commands.executeCommand<Array<vscode.Location | vscode.LocationLink>>(
-          "vscode.executeDefinitionProvider",
-          uri,
-          pos
-        );
+        const raw = await vscode.commands.executeCommand<
+          Array<vscode.Location | vscode.LocationLink>
+        >("vscode.executeDefinitionProvider", uri, pos);
         const definitions = raw ? formatLocationList(ctx, raw) : [];
         return okJson({ definitions });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -176,12 +175,12 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         const raw = await vscode.commands.executeCommand<vscode.Location[]>(
           "vscode.executeReferenceProvider",
           uri,
-          pos
+          pos,
         );
         const references = raw ? formatLocationList(ctx, raw) : [];
         return okJson({ count: references.length, references });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -203,7 +202,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
           "vscode.executeHoverProvider",
           uri,
-          pos
+          pos,
         );
         const contents = (hovers ?? [])
           .flatMap((h) => h.contents)
@@ -211,7 +210,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           .filter(Boolean);
         return okJson({ contents });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -235,7 +234,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
       return runTool(ctx, "lsp_workspace_symbols", query, async () => {
         const raw = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
           "vscode.executeWorkspaceSymbolProvider",
-          query
+          query,
         );
         const limit = Math.min(Math.max(max_results ?? 50, 1), 200);
         const symbols: Array<{
@@ -266,7 +265,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         }
         return okJson({ query, count: symbols.length, symbols });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -283,80 +282,94 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
       },
     },
     async ({ path: filePath, line, character, new_name }) => {
-      return runTool(ctx, "lsp_rename", `${filePath}:${line}:${character} -> ${new_name}`, async () => {
-        const { uri } = await resolveUriForWorkspacePath(ctx, filePath);
-        const pos = new vscode.Position(line - 1, character - 1);
-        const edit = await vscode.commands.executeCommand<vscode.WorkspaceEdit | undefined>(
-          "vscode.executeDocumentRenameProvider",
-          uri,
-          pos,
-          new_name
-        );
-        if (!edit || edit.size === 0) {
-          throw new WorkspaceMCPError(
-            "OPERATION_NOT_SUPPORTED",
-            "Language server returned no rename edits for this symbol."
+      return runTool(
+        ctx,
+        "lsp_rename",
+        `${filePath}:${line}:${character} -> ${new_name}`,
+        async () => {
+          const { uri } = await resolveUriForWorkspacePath(ctx, filePath);
+          const pos = new vscode.Position(line - 1, character - 1);
+          const edit = await vscode.commands.executeCommand<vscode.WorkspaceEdit | undefined>(
+            "vscode.executeDocumentRenameProvider",
+            uri,
+            pos,
+            new_name,
           );
-        }
-
-        const entries = edit.entries();
-        const docsToSave: vscode.TextDocument[] = [];
-        const filesEdited: string[] = [];
-        const preEditContents: Array<{ rel: string; original: string; doc: vscode.TextDocument }> = [];
-        let totalEdits = 0;
-
-        for (const [targetUri, textEdits] of entries) {
-          const rel = toWorkspaceRelative(ctx, targetUri.fsPath);
-          if (!rel) {
+          if (!edit || edit.size === 0) {
             throw new WorkspaceMCPError(
-              "PATH_OUTSIDE_WORKSPACE",
-              `Rename edit targets file outside workspace: ${targetUri.fsPath}`
+              "OPERATION_NOT_SUPPORTED",
+              "Language server returned no rename edits for this symbol.",
             );
           }
-          ctx.services.security.assertNotProtected(rel, "write");
-          const doc = await vscode.workspace.openTextDocument(targetUri);
-          const original = doc.getText();
-          const preview = applyTextEditsPreview(doc, textEdits);
-          const decision = await ctx.permissions.requestWritePermission(
-            rel,
-            original,
-            preview,
-            "lsp_rename"
-          );
-          if (decision === "deny") {
-            throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `Rename denied for ${rel}.`);
-          }
-          docsToSave.push(doc);
-          filesEdited.push(rel);
-          preEditContents.push({ rel, original, doc });
-          totalEdits += textEdits.length;
-        }
 
-        throwIfDeadlineAborted();
-        const applied = await vscode.workspace.applyEdit(edit);
-        if (!applied) {
-          throw new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", "VS Code failed to apply rename edits.");
-        }
-        for (const doc of docsToSave) {
-          await doc.save();
-        }
-        const batchId = randomUUID();
-        const now = Date.now();
-        ctx.services.editHistory.recordBatch(
-          preEditContents.map((entry) => ({
-            path: entry.rel,
-            previousContent: entry.original,
-            expectedHashAfter: contentSha256(entry.doc.getText()),
-            existed: true,
-            tool: "lsp_rename",
-            timestamp: now,
-            batchId,
-          }))
-        );
-        ctx.services.context.recordAutomaticFact(`Renamed symbol to ${new_name} across ${filesEdited.length} file(s)`);
-        return okJson({ newName: new_name, filesEdited, totalEdits });
-      });
-    }
+          const entries = edit.entries();
+          const docsToSave: vscode.TextDocument[] = [];
+          const filesEdited: string[] = [];
+          const preEditContents: Array<{
+            rel: string;
+            original: string;
+            doc: vscode.TextDocument;
+          }> = [];
+          let totalEdits = 0;
+
+          for (const [targetUri, textEdits] of entries) {
+            const rel = toWorkspaceRelative(ctx, targetUri.fsPath);
+            if (!rel) {
+              throw new WorkspaceMCPError(
+                "PATH_OUTSIDE_WORKSPACE",
+                `Rename edit targets file outside workspace: ${targetUri.fsPath}`,
+              );
+            }
+            ctx.services.security.assertNotProtected(rel, "write");
+            const doc = await vscode.workspace.openTextDocument(targetUri);
+            const original = doc.getText();
+            const preview = applyTextEditsPreview(doc, textEdits);
+            const decision = await ctx.permissions.requestWritePermission(
+              rel,
+              original,
+              preview,
+              "lsp_rename",
+            );
+            if (decision === "deny") {
+              throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `Rename denied for ${rel}.`);
+            }
+            docsToSave.push(doc);
+            filesEdited.push(rel);
+            preEditContents.push({ rel, original, doc });
+            totalEdits += textEdits.length;
+          }
+
+          throwIfDeadlineAborted();
+          const applied = await vscode.workspace.applyEdit(edit);
+          if (!applied) {
+            throw new WorkspaceMCPError(
+              "OPERATION_NOT_SUPPORTED",
+              "VS Code failed to apply rename edits.",
+            );
+          }
+          for (const doc of docsToSave) {
+            await doc.save();
+          }
+          const batchId = randomUUID();
+          const now = Date.now();
+          ctx.services.editHistory.recordBatch(
+            preEditContents.map((entry) => ({
+              path: entry.rel,
+              previousContent: entry.original,
+              expectedHashAfter: contentSha256(entry.doc.getText()),
+              existed: true,
+              tool: "lsp_rename",
+              timestamp: now,
+              batchId,
+            })),
+          );
+          ctx.services.context.recordAutomaticFact(
+            `Renamed symbol to ${new_name} across ${filesEdited.length} file(s)`,
+          );
+          return okJson({ newName: new_name, filesEdited, totalEdits });
+        },
+      );
+    },
   );
 
   server.registerTool(
@@ -368,7 +381,10 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         path: z.string().describe("Workspace-relative file path"),
         symbol_name: z.string().describe("Exact symbol name to replace"),
         new_text: z.string().describe("Full replacement source text for the symbol"),
-        kind: z.string().optional().describe("Optional symbol kind filter (e.g. Function, Method, Class)"),
+        kind: z
+          .string()
+          .optional()
+          .describe("Optional symbol kind filter (e.g. Function, Method, Class)"),
       },
     },
     async ({ path: filePath, symbol_name, new_text, kind }) => {
@@ -382,7 +398,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         if (!raw || raw.length === 0) {
           throw new WorkspaceMCPError(
             "OPERATION_NOT_SUPPORTED",
-            `No language server symbols available for '${resolved.displayPath}'.`
+            `No language server symbols available for '${resolved.displayPath}'.`,
           );
         }
         const symbols = flattenSymbols(raw).map((s) => ({
@@ -405,17 +421,20 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           snapshot,
           picked.symbol.startLine,
           picked.symbol.endLine,
-          new_text
+          new_text,
         );
         ctx.services.security.assertWriteSize(newContent);
         const decision = await ctx.permissions.requestWritePermission(
           resolved.displayPath,
           snapshot,
           newContent,
-          "replace_symbol"
+          "replace_symbol",
         );
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", "Replace symbol denied by the user.");
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            "Replace symbol denied by the user.",
+          );
         }
         const usedEditor = await applyContentThroughEditorIfOpen(absPath, newContent, snapshot);
         if (!usedEditor) {
@@ -440,7 +459,11 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           tool: "replace_symbol",
           client: ctx.getClientLabel(),
         });
-        ctx.services.context.recordFileTouch(resolved.displayPath, "replace_symbol", ctx.getClientLabel());
+        ctx.services.context.recordFileTouch(
+          resolved.displayPath,
+          "replace_symbol",
+          ctx.getClientLabel(),
+        );
         return okJson({
           path: resolved.displayPath,
           symbol: picked.symbol.name,
@@ -449,7 +472,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           endLine: picked.symbol.endLine,
         });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -473,7 +496,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         const edits = await vscode.commands.executeCommand<vscode.TextEdit[] | undefined>(
           "vscode.executeFormatDocumentProvider",
           uri,
-          { tabSize, insertSpaces }
+          { tabSize, insertSpaces },
         );
         if (!edits || edits.length === 0) {
           return okJson({ path: displayPath, formatted: false, edits: 0 });
@@ -489,10 +512,13 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           displayPath,
           original,
           preview,
-          "format_file"
+          "format_file",
         );
         if (decision === "deny") {
-          throw new WorkspaceMCPError("USER_PERMISSION_DENIED", `Formatting denied for ${displayPath}.`);
+          throw new WorkspaceMCPError(
+            "USER_PERMISSION_DENIED",
+            `Formatting denied for ${displayPath}.`,
+          );
         }
 
         const wsEdit = new vscode.WorkspaceEdit();
@@ -500,7 +526,10 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         throwIfDeadlineAborted();
         const applied = await vscode.workspace.applyEdit(wsEdit);
         if (!applied) {
-          throw new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", "VS Code failed to apply formatting edits.");
+          throw new WorkspaceMCPError(
+            "OPERATION_NOT_SUPPORTED",
+            "VS Code failed to apply formatting edits.",
+          );
         }
         await doc.save();
         const afterText = doc.getText();
@@ -521,7 +550,7 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
         });
         return okJson({ path: displayPath, formatted: true, edits: edits.length });
       });
-    }
+    },
   );
 
   server.registerTool(
@@ -532,6 +561,12 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
       inputSchema: {
         pattern: z.string().optional(),
         max_files: z.number().int().positive().max(100).optional(),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("Skip this many files (use next_offset from the previous call to page)"),
         max_chars: z
           .number()
           .int()
@@ -541,20 +576,22 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           .describe("Character budget for the returned map (default 8000)"),
       },
     },
-    async ({ pattern, max_files, max_chars }) => {
+    async ({ pattern, max_files, offset, max_chars }) => {
       return runTool(ctx, "get_repo_map", pattern ?? "(workspace)", async () => {
         const globPattern = pattern?.trim() || "**/*.{ts,tsx,js,jsx,py,go,rs,java,cs}";
         const maxFiles = max_files ?? 40;
+        const skip = offset ?? 0;
+        const want = skip + maxFiles;
         const maxChars = max_chars ?? 8000;
 
         const files: Array<{ displayPath: string; uri: vscode.Uri }> = [];
         for (const fsApi of ctx.workspace.allFilesystems()) {
           const { files: matches } = await globWorkspaceFiles(fsApi, globPattern, {
-            maxResults: maxFiles,
+            maxResults: want,
             allowSensitive: false,
           });
           for (const rel of matches) {
-            if (files.length >= maxFiles) {
+            if (files.length >= want) {
               break;
             }
             const displayPath =
@@ -568,10 +605,11 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           }
         }
 
+        const page = files.slice(skip);
         const lines: string[] = [];
         let charsUsed = 0;
         let fallbackFiles = 0;
-        for (const f of files) {
+        for (const f of page) {
           if (charsUsed >= maxChars) {
             break;
           }
@@ -581,8 +619,8 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
               Promise.resolve(
                 vscode.commands.executeCommand<
                   Array<vscode.DocumentSymbol | vscode.SymbolInformation>
-                >("vscode.executeDocumentSymbolProvider", f.uri)
-              )
+                >("vscode.executeDocumentSymbolProvider", f.uri),
+              ),
             );
             const symbols = raw ? flattenSymbols(raw) : [];
             topNames = symbols
@@ -616,14 +654,16 @@ export function registerLspTools(server: McpServer, ctx: ToolHandlersContext): v
           charsUsed += line.length + 1;
         }
 
+        const hasMore = lines.length < page.length || files.length >= want;
         return okJson({
           filesInspected: lines.length,
           totalCandidates: files.length,
           fallbackFiles,
           map: lines.join("\n"),
+          ...(hasMore ? { next_offset: skip + lines.length } : {}),
         });
       });
-    }
+    },
   );
 }
 

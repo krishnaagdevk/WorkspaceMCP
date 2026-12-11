@@ -42,7 +42,10 @@ async function acquireLock(lockFile: string): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const handle = await fs.open(lockFile, "wx");
-      await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), "utf8");
+      await handle.writeFile(
+        JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
+        "utf8",
+      );
       await handle.close();
       return true;
     } catch (err: unknown) {
@@ -159,7 +162,7 @@ export async function runHubDaemon(config: HubDaemonConfig): Promise<void> {
             staticDomain: config.ngrokStaticDomain,
             allowEphemeralFallback: config.ngrokAllowEphemeralFallback ?? false,
           },
-          log as Logger
+          log as Logger,
         );
       }
       return undefined;
@@ -235,7 +238,9 @@ export async function runHubDaemon(config: HubDaemonConfig): Promise<void> {
               });
             }
           } catch (err) {
-            log.warn(`Hub tunnel restart attempt ${restartAttempts} failed: ${err instanceof Error ? err.message : String(err)}`);
+            log.warn(
+              `Hub tunnel restart attempt ${restartAttempts} failed: ${err instanceof Error ? err.message : String(err)}`,
+            );
           } finally {
             restarting = false;
           }
@@ -251,7 +256,7 @@ export async function runHubDaemon(config: HubDaemonConfig): Promise<void> {
       await fs.writeFile(
         path.join(baseDir, "hub-last-error.txt"),
         `${new Date().toISOString()} ${msg}\n`,
-        "utf8"
+        "utf8",
       );
       void reg;
     } catch {

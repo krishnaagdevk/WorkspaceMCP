@@ -24,7 +24,10 @@ async function fileExists(p: string): Promise<boolean> {
   }
 }
 
-async function findNearestPackageDir(startDir: string, rootDir: string): Promise<string | undefined> {
+async function findNearestPackageDir(
+  startDir: string,
+  rootDir: string,
+): Promise<string | undefined> {
   let cur = path.resolve(startDir);
   const root = path.resolve(rootDir);
   while (true) {
@@ -46,10 +49,7 @@ async function findNearestPackageDir(startDir: string, rootDir: string): Promise
 /**
  * Detects available typecheck, lint, build, and test checks for a workspace or monorepo package.
  */
-export async function detectChecks(
-  root: string,
-  cwd?: string
-): Promise<DetectedChecksResult> {
+export async function detectChecks(root: string, cwd?: string): Promise<DetectedChecksResult> {
   const effectiveCwd = cwd ? path.resolve(cwd) : path.resolve(root);
   const pkgDir = await findNearestPackageDir(effectiveCwd, root);
   const targetDir = pkgDir ?? effectiveCwd;
@@ -60,7 +60,7 @@ export async function detectChecks(
   // Optional .workspacemcp/checks.json override
   const overridePath = path.join(root, ".workspacemcp", "checks.json");
   const localOverridePath = path.join(targetDir, ".workspacemcp", "checks.json");
-  let overrides: Partial<Record<CheckName, string>> = {};
+  const overrides: Partial<Record<CheckName, string>> = {};
   for (const candidate of [overridePath, localOverridePath]) {
     try {
       const raw = await fs.readFile(candidate, "utf8");
@@ -93,9 +93,17 @@ export async function detectChecks(
               ? "check"
               : undefined;
       if (overrides.typecheck) {
-        checks.push({ name: "typecheck", command: overrides.typecheck, source: ".workspacemcp/checks.json" });
+        checks.push({
+          name: "typecheck",
+          command: overrides.typecheck,
+          source: ".workspacemcp/checks.json",
+        });
       } else if (typecheckScript) {
-        checks.push({ name: "typecheck", command: `${runPrefix} ${typecheckScript}`, source: "package.json" });
+        checks.push({
+          name: "typecheck",
+          command: `${runPrefix} ${typecheckScript}`,
+          source: "package.json",
+        });
       }
 
       if (overrides.lint) {
@@ -105,7 +113,11 @@ export async function detectChecks(
       }
 
       if (overrides.build) {
-        checks.push({ name: "build", command: overrides.build, source: ".workspacemcp/checks.json" });
+        checks.push({
+          name: "build",
+          command: overrides.build,
+          source: ".workspacemcp/checks.json",
+        });
       } else if (scripts.build) {
         checks.push({ name: "build", command: `${runPrefix} build`, source: "package.json" });
       }

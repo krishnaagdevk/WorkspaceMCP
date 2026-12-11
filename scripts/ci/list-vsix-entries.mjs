@@ -16,7 +16,7 @@ export function listVsixEntries(vsixPath) {
           "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print('\\n'.join(z.namelist()))",
           vsixPath,
         ],
-        { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }
+        { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
       ),
     () =>
       spawnSync(
@@ -26,7 +26,7 @@ export function listVsixEntries(vsixPath) {
           "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print('\\n'.join(z.namelist()))",
           vsixPath,
         ],
-        { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }
+        { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
       ),
   ];
 

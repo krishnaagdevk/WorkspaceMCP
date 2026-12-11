@@ -45,8 +45,12 @@ export class GitContextProvider {
 
   async branch(): Promise<string> {
     const branch = (await this.runGit(["rev-parse", "--abbrev-ref", "HEAD"])).trim();
-    const upstream = (await this.runGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).catch(() => "")).trim();
-    return [`Current branch: ${branch}`, upstream ? `Upstream: ${upstream}` : ""].filter(Boolean).join("\n");
+    const upstream = (
+      await this.runGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).catch(() => "")
+    ).trim();
+    return [`Current branch: ${branch}`, upstream ? `Upstream: ${upstream}` : ""]
+      .filter(Boolean)
+      .join("\n");
   }
 
   async log(maxCount = 20): Promise<string> {
@@ -59,7 +63,7 @@ export class GitContextProvider {
     if (rev.startsWith("-") || /[\s\0]/.test(rev)) {
       throw new WorkspaceMCPError(
         "INVALID_ARGUMENT",
-        "Invalid git revision: flags and whitespace are not allowed."
+        "Invalid git revision: flags and whitespace are not allowed.",
       );
     }
     const { stdout: full, truncated } = await this.runGitCapped(["show", "--stat", "--patch", rev]);
@@ -76,7 +80,7 @@ export class GitContextProvider {
       if (isSensitivePath(norm) && !includeSensitive) {
         throw new WorkspaceMCPError(
           "SENSITIVE_ACCESS_DENIED",
-          "Diff for sensitive paths requires explicit user approval."
+          "Diff for sensitive paths requires explicit user approval.",
         );
       }
     }
@@ -95,7 +99,7 @@ export class GitContextProvider {
       if (isSensitivePath(norm) && !includeSensitive) {
         throw new WorkspaceMCPError(
           "SENSITIVE_ACCESS_DENIED",
-          "Diff for sensitive paths requires explicit user approval."
+          "Diff for sensitive paths requires explicit user approval.",
         );
       }
     }
@@ -127,7 +131,7 @@ export class GitContextProvider {
   private runGitCapped(
     args: string[],
     timeoutMs = 15_000,
-    maxBytes = MAX_DIFF_BYTES
+    maxBytes = MAX_DIFF_BYTES,
   ): Promise<{ stdout: string; truncated: boolean }> {
     return new Promise((resolve, reject) => {
       const child = spawn("git", args, {
@@ -155,7 +159,12 @@ export class GitContextProvider {
         } catch {
           // ignore kill error
         }
-        reject(new WorkspaceMCPError("TIMEOUT", `Tool git timed out after ${Math.round(timeoutMs / 1000)} s`));
+        reject(
+          new WorkspaceMCPError(
+            "TIMEOUT",
+            `Tool git timed out after ${Math.round(timeoutMs / 1000)} s`,
+          ),
+        );
       }, timeoutMs);
       timer.unref?.();
 
@@ -184,7 +193,9 @@ export class GitContextProvider {
         }
         settled = true;
         clearTimeout(timer);
-        reject(new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", `Git not available: ${err.message}`));
+        reject(
+          new WorkspaceMCPError("OPERATION_NOT_SUPPORTED", `Git not available: ${err.message}`),
+        );
       });
       child.on("close", (code) => {
         if (settled) {
@@ -196,8 +207,8 @@ export class GitContextProvider {
           reject(
             new WorkspaceMCPError(
               "OPERATION_NOT_SUPPORTED",
-              stderr.trim() || `git ${args.join(" ")} failed with code ${code}`
-            )
+              stderr.trim() || `git ${args.join(" ")} failed with code ${code}`,
+            ),
           );
           return;
         }

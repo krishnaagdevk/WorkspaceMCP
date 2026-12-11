@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AuthenticationManager } from "./authenticationManager.js";
 import type { Logger } from "../logger.js";
@@ -43,7 +43,9 @@ export interface OAuthHandlerOptions {
 }
 
 const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
-const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Local tool: tokens do not expire in practice; revoke from the sidebar instead.
+// expires_in is omitted from token responses (optional per RFC 6749) so clients never schedule a refresh.
+const REFRESH_TOKEN_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 const MAX_FORM_BYTES = 64 * 1024;
 const OAUTH_CLIENTS_SECRET_KEY = "workspacemcp.oauth.clients.v1";
 const OAUTH_REFRESH_SECRET_KEY = "workspacemcp.oauth.refresh.v1";
@@ -66,7 +68,10 @@ export class McpOAuthHandler {
   private readonly auth: AuthenticationManager;
   private readonly requireAuth: boolean;
   private readonly log: Logger;
-  private readonly confirmConsent?: (info: { clientName: string; redirectHost: string }) => Promise<boolean>;
+  private readonly confirmConsent?: (info: {
+    clientName: string;
+    redirectHost: string;
+  }) => Promise<boolean>;
   private readonly onAuthChanged?: () => void | Promise<void>;
   private readonly clients = new Map<string, RegisteredClient>();
   private readonly authCodes = new Map<string, AuthCodeEntry>();
@@ -181,7 +186,11 @@ export class McpOAuthHandler {
         response_types_supported: ["code"],
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
+        token_endpoint_auth_methods_supported: [
+          "none",
+          "client_secret_post",
+          "client_secret_basic",
+        ],
         scopes_supported: ["mcp:tools"],
       });
       return true;
@@ -226,7 +235,10 @@ export class McpOAuthHandler {
 
   private async handleRegister(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const now = Date.now();
-    while (this.registrationTimes.length > 0 && now - this.registrationTimes[0] > REGISTER_WINDOW_MS) {
+    while (
+      this.registrationTimes.length > 0 &&
+      now - this.registrationTimes[0] > REGISTER_WINDOW_MS
+    ) {
       this.registrationTimes.shift();
     }
     if (this.registrationTimes.length >= MAX_STORED_CLIENTS) {
@@ -242,12 +254,17 @@ export class McpOAuthHandler {
       const raw = await readBodyString(req, MAX_FORM_BYTES);
       body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
     } catch {
-      sendJson(res, 400, { error: "invalid_client_metadata", error_description: "Malformed JSON body" });
+      sendJson(res, 400, {
+        error: "invalid_client_metadata",
+        error_description: "Malformed JSON body",
+      });
       return;
     }
 
     const redirectUris = Array.isArray(body.redirect_uris)
-      ? body.redirect_uris.filter((u): u is string => typeof u === "string" && isValidRedirectUri(u))
+      ? body.redirect_uris.filter(
+          (u): u is string => typeof u === "string" && isValidRedirectUri(u),
+        )
       : [];
     if (redirectUris.length === 0) {
       sendJson(res, 400, {
@@ -263,7 +280,8 @@ export class McpOAuthHandler {
         : "client_secret_post";
 
     const clientId = `lb_client_${randomUUID()}`;
-    const clientSecret = authMethod === "none" ? undefined : `lb_secret_${randomBytes(24).toString("hex")}`;
+    const clientSecret =
+      authMethod === "none" ? undefined : `lb_secret_${randomBytes(24).toString("hex")}`;
 
     if (this.clients.size >= MAX_STORED_CLIENTS) {
       let oldestKey: string | undefined;
@@ -322,12 +340,14 @@ export class McpOAuthHandler {
     }
     if (!client.redirectUris.includes(params.redirectUri)) {
       this.log.warn(
-        `OAuth authorize rejected: unregistered redirect_uri=${params.redirectUri} for client_id=${params.clientId}`
+        `OAuth authorize rejected: unregistered redirect_uri=${params.redirectUri} for client_id=${params.clientId}`,
       );
       return { ok: false, error: "redirect_uri is not registered for this client." };
     }
     if (!params.codeChallenge || params.codeChallengeMethod !== "S256") {
-      this.log.warn(`OAuth authorize rejected: PKCE S256 required for client_id=${params.clientId}`);
+      this.log.warn(
+        `OAuth authorize rejected: PKCE S256 required for client_id=${params.clientId}`,
+      );
       return { ok: false, error: "PKCE with code_challenge_method=S256 is required." };
     }
     client.lastUsedAt = Date.now();
@@ -374,7 +394,7 @@ export class McpOAuthHandler {
         codeChallengeMethod,
         scope,
         requireAuth: this.requireAuth,
-      })
+      }),
     );
   }
 
@@ -438,7 +458,7 @@ export class McpOAuthHandler {
             scope,
             requireAuth: this.requireAuth,
             error: "Invalid WorkspaceMCP authentication token. Copy it from VS Code and try again.",
-          })
+          }),
         );
         return;
       }
@@ -501,7 +521,10 @@ export class McpOAuthHandler {
         params = new URLSearchParams(raw);
       }
     } catch {
-      sendJson(res, 400, { error: "invalid_request", error_description: "Malformed token request" });
+      sendJson(res, 400, {
+        error: "invalid_request",
+        error_description: "Malformed token request",
+      });
       return;
     }
 
@@ -518,22 +541,32 @@ export class McpOAuthHandler {
 
       if (!entry || entry.expiresAt < Date.now()) {
         this.log.error(`OAuth token error: invalid or expired code (known=${Boolean(entry)})`);
-        sendJson(res, 400, { error: "invalid_grant", error_description: "Invalid or expired authorization code" });
+        sendJson(res, 400, {
+          error: "invalid_grant",
+          error_description: "Invalid or expired authorization code",
+        });
         return;
       }
-      if (entry.redirectUri && redirectUri && entry.redirectUri !== redirectUri) {
-        this.log.error(`OAuth token error: redirect_uri mismatch (expected=${entry.redirectUri}, got=${redirectUri})`);
+      if (entry.redirectUri !== redirectUri) {
+        this.log.error(
+          `OAuth token error: redirect_uri mismatch (expected=${entry.redirectUri}, got=${redirectUri})`,
+        );
         sendJson(res, 400, { error: "invalid_grant", error_description: "redirect_uri mismatch" });
         return;
       }
-      if (entry.clientId && clientId && entry.clientId !== clientId) {
-        this.log.error(`OAuth token error: client_id mismatch (expected=${entry.clientId}, got=${clientId})`);
+      if (!clientId || entry.clientId !== clientId || !this.clientSecretOk(req, params, clientId)) {
+        this.log.error(
+          `OAuth token error: client_id mismatch (expected=${entry.clientId}, got=${clientId})`,
+        );
         sendJson(res, 400, { error: "invalid_grant", error_description: "client_id mismatch" });
         return;
       }
       if (!verifyPkce(codeVerifier, entry.codeChallenge, entry.codeChallengeMethod)) {
         this.log.error("OAuth token error: PKCE verification failed");
-        sendJson(res, 400, { error: "invalid_grant", error_description: "PKCE verification failed" });
+        sendJson(res, 400, {
+          error: "invalid_grant",
+          error_description: "PKCE verification failed",
+        });
         return;
       }
 
@@ -565,7 +598,6 @@ export class McpOAuthHandler {
       sendJson(res, 200, {
         access_token: accessToken,
         token_type: "Bearer",
-        expires_in: 86400,
         refresh_token: refreshToken,
         scope: entry.scope,
       });
@@ -574,11 +606,21 @@ export class McpOAuthHandler {
 
     if (grantType === "refresh_token") {
       const refreshToken = params.get("refresh_token") ?? "";
+      const refreshClientId = extractClientId(req, params);
       const entry = this.refreshTokens.get(refreshToken);
       this.refreshTokens.delete(refreshToken);
-      if (!entry || entry.expiresAt < Date.now()) {
+      if (
+        !entry ||
+        entry.expiresAt < Date.now() ||
+        (refreshClientId &&
+          (entry.clientId !== refreshClientId ||
+            !this.clientSecretOk(req, params, refreshClientId)))
+      ) {
         await this.persistRefreshTokens();
-        sendJson(res, 400, { error: "invalid_grant", error_description: "Invalid or expired refresh token" });
+        sendJson(res, 400, {
+          error: "invalid_grant",
+          error_description: "Invalid or expired refresh token",
+        });
         return;
       }
 
@@ -588,7 +630,10 @@ export class McpOAuthHandler {
         const active = await this.auth.hasActiveGrant(entry.grantTokenId);
         if (!active) {
           await this.persistRefreshTokens();
-          sendJson(res, 400, { error: "invalid_grant", error_description: "OAuth grant has been revoked" });
+          sendJson(res, 400, {
+            error: "invalid_grant",
+            error_description: "OAuth grant has been revoked",
+          });
           return;
         }
         await this.auth.revokeNamedToken(entry.grantTokenId);
@@ -613,14 +658,28 @@ export class McpOAuthHandler {
       sendJson(res, 200, {
         access_token: accessToken,
         token_type: "Bearer",
-        expires_in: 86400,
         refresh_token: nextRefreshToken,
         scope: entry.scope,
       });
       return;
     }
 
-    sendJson(res, 400, { error: "unsupported_grant_type", error_description: "Unsupported grant_type" });
+    sendJson(res, 400, {
+      error: "unsupported_grant_type",
+      error_description: "Unsupported grant_type",
+    });
+  }
+
+  /** If the client was issued a secret and presents one, it must match (absent secret relies on PKCE). */
+  private clientSecretOk(req: IncomingMessage, params: URLSearchParams, clientId: string): boolean {
+    const expected = this.clients.get(clientId)?.clientSecret;
+    const given = extractClientSecret(req, params);
+    if (!expected || !given) {
+      return true;
+    }
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
   }
 
   private pruneExpired(): void {
@@ -644,6 +703,20 @@ function verifyPkce(verifier: string, challenge: string, method = "S256"): boole
   }
   const digest = createHash("sha256").update(verifier).digest("base64url");
   return digest === challenge;
+}
+
+function extractClientSecret(req: IncomingMessage, params: URLSearchParams): string {
+  const fromBody = params.get("client_secret");
+  if (fromBody) {
+    return fromBody;
+  }
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && authHeader.startsWith("Basic ")) {
+    const decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
+    const colon = decoded.indexOf(":");
+    return colon >= 0 ? decodeURIComponent(decoded.slice(colon + 1)) : "";
+  }
+  return "";
 }
 
 function extractClientId(req: IncomingMessage, params: URLSearchParams): string {
