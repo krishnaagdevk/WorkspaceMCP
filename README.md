@@ -2,7 +2,7 @@
 
 **WorkspaceMCP** is a VS Code extension that turns the folder you have open in the editor into a **remote MCP server** your AI tools can call safely. The model stays in Claude, ChatGPT, Gemini, or another MCP client; **your code, terminal, git state, and diagnostics stay on your machine**. WorkspaceMCP handles authentication, workspace boundaries, sensitive-file rules, and VS Code approval dialogs before anything destructive runs.
 
-**Product site and connection guides:** [](<>)
+**Connection guides and client compatibility:** [docs/clients/compat.md](docs/clients/compat.md)
 
 Install it from the VS Code Marketplace.
 
@@ -50,7 +50,7 @@ Your workspace folder(s)
    - **Claude / ChatGPT (URL-only)**: add a **remote HTTP** connector using **No sign-in / No OAuth** and paste the **full URL with token**.
    - **Gemini Web (`gemini.google.com`)**: enable a **Public** tunnel (`ngrok` or `Cloudflare`), go to **Connectors → + Custom → Connect to an MCP server**, paste the **MCP Endpoint** (`https://.../mcp`, without token), leave **Client ID / Client secret** empty (or enter any Client ID), click **Next**, and authorize with your WorkspaceMCP token on the OAuth consent page.
    - **Gemini CLI**: paste the copied JSON into `~/.gemini/settings.json`.
-     Step-by-step for each client is on [workspacemcp.widgetkraft.com](<>).
+     Step-by-step guides for each client are in [docs/clients/compat.md](docs/clients/compat.md).
 
 ### Credentials
 
@@ -207,7 +207,7 @@ All tools operate on the **authorized workspace** unless noted. File mutations a
 - Command output is **size-limited** and **redacted** for common secret patterns.
 - **Audit log** records operation metadata locally (no file contents)—**WorkspaceMCP: View Audit Log**.
 
-Details and client-specific connection troubleshooting: [workspacemcp.widgetkraft.com](<>).
+Details and client-specific connection troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ---
 
@@ -327,4 +327,4 @@ Status bar shows **WorkspaceMCP: Local** (localhost) or **Connected** (public tu
 | `restore_checkpoint` | Git | lite, core, full |
 <!-- END GENERATED TOOLS -->
 
-For documentation and connector setup: **[](<>)**.
+For documentation and connector setup, see [docs/clients/compat.md](docs/clients/compat.md) and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
