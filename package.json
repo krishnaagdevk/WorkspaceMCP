@@ -1,0 +1,757 @@
+{
+  "name": "workspacemcp",
+  "displayName": "WorkspaceMCP",
+  "description": "WorkspaceMCP for VS Code: connect Claude, ChatGPT, Gemini, and other MCP clients to your workspace with authenticated tools for files, git, terminal, tests, and diagnostics.",
+  "version": "1.1.0",
+  "publisher": "krishnaagarwal",
+  "license": "LICENSE",
+  "homepage": "https://workspacemcp.widgetkraft.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/krishnaagarwal/workspace-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/krishnaagarwal/workspace-mcp/issues"
+  },
+  "icon": "public/workspacemcp.png",
+  "keywords": [
+    "workspacemcp",
+    "workspacemcp",
+    "mcp",
+    "model context protocol",
+    "claude",
+    "chatgpt",
+    "gemini",
+    "gemini-cli",
+    "openai",
+    "anthropic",
+    "ngrok",
+    "cloudflare",
+    "remote mcp",
+    "ai coding",
+    "copilot",
+    "workspace"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Machine Learning"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "vscode:uninstall": "node ./dist/uninstall.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "workspacemcp",
+          "title": "WorkspaceMCP",
+          "icon": "public/workspacemcp-activitybar.svg"
+        }
+      ]
+    },
+    "views": {
+      "workspacemcp": [
+        {
+          "type": "webview",
+          "id": "workspacemcp.sidebar",
+          "name": "WorkspaceMCP",
+          "icon": "public/workspacemcp-activitybar.svg"
+        },
+        {
+          "id": "workspacemcp.fileHistory",
+          "name": "AI Edit History"
+        },
+        {
+          "type": "webview",
+          "id": "workspacemcp.agentChat",
+          "name": "WorkspaceMCP Agent"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "workspacemcp.open",
+        "title": "WorkspaceMCP: Open"
+      },
+      {
+        "command": "workspacemcp.openInEditor",
+        "title": "WorkspaceMCP: Open in Editor Tab"
+      },
+      {
+        "command": "workspacemcp.focusSidebar",
+        "title": "WorkspaceMCP: Focus Sidebar"
+      },
+      {
+        "command": "workspacemcp.openSettings",
+        "title": "WorkspaceMCP: Open Settings"
+      },
+      {
+        "command": "workspacemcp.openPermissions",
+        "title": "WorkspaceMCP: Configure Permissions"
+      },
+      {
+        "command": "workspacemcp.toggleTurboMode",
+        "title": "WorkspaceMCP: Toggle Turbo Mode (Auto-Approve All)"
+      },
+      {
+        "command": "workspacemcp.undoLastEdit",
+        "title": "WorkspaceMCP: Undo Last AI Edit"
+      },
+      {
+        "command": "workspacemcp.redoLastEdit",
+        "title": "WorkspaceMCP: Redo Last Undone AI Edit"
+      },
+      {
+        "command": "workspacemcp.clearSessionApprovals",
+        "title": "WorkspaceMCP: Clear Session Approvals"
+      },
+      {
+        "command": "workspacemcp.approveAllPending",
+        "title": "WorkspaceMCP: Approve all pending"
+      },
+      {
+        "command": "workspacemcp.start",
+        "title": "WorkspaceMCP: Start"
+      },
+      {
+        "command": "workspacemcp.stop",
+        "title": "WorkspaceMCP: Stop"
+      },
+      {
+        "command": "workspacemcp.exportProjectMemory",
+        "title": "WorkspaceMCP: Export project memory to repo"
+      },
+      {
+        "command": "workspacemcp.copyAgentInstructions",
+        "title": "WorkspaceMCP: Copy agent instructions"
+      },
+      {
+        "command": "workspacemcp.restart",
+        "title": "WorkspaceMCP: Restart"
+      },
+      {
+        "command": "workspacemcp.copyConnectorUrl",
+        "title": "WorkspaceMCP: Copy MCP Endpoint"
+      },
+      {
+        "command": "workspacemcp.copyAuthenticatedConnectorUrl",
+        "title": "WorkspaceMCP: Copy MCP Endpoint (with token, for Claude)"
+      },
+      {
+        "command": "workspacemcp.copyGeminiConfig",
+        "title": "WorkspaceMCP: Copy MCP Config (for Gemini CLI)"
+      },
+      {
+        "command": "workspacemcp.copyGeminiLowTokenConfig",
+        "title": "WorkspaceMCP: Copy Gemini config (low-token)"
+      },
+      {
+        "command": "workspacemcp.createGeminiMd",
+        "title": "WorkspaceMCP: Create GEMINI.md"
+      },
+      {
+        "command": "workspacemcp.copyClaudeCodeConfig",
+        "title": "WorkspaceMCP: Copy MCP Config (for Claude Code)"
+      },
+      {
+        "command": "workspacemcp.copyCursorConfig",
+        "title": "WorkspaceMCP: Copy MCP Config (for Cursor)"
+      },
+      {
+        "command": "workspacemcp.copyVsCodeConfig",
+        "title": "WorkspaceMCP: Copy MCP Config (for VS Code)"
+      },
+      {
+        "command": "workspacemcp.copyCodexConfig",
+        "title": "WorkspaceMCP: Copy MCP Config (for Codex)"
+      },
+      {
+        "command": "workspacemcp.copyKimiConfig",
+        "title": "WorkspaceMCP: Copy MCP Config (for Kimi CLI)"
+      },
+      {
+        "command": "workspacemcp.exportKimiPlugin",
+        "title": "WorkspaceMCP: Export Kimi Plugin (.kplugin)"
+      },
+      {
+        "command": "workspacemcp.showConnector",
+        "title": "WorkspaceMCP: Show Connector"
+      },
+      {
+        "command": "workspacemcp.copyHandoffPrompt",
+        "title": "WorkspaceMCP: Copy AI Handoff Prompt"
+      },
+      {
+        "command": "workspacemcp.openProjectContext",
+        "title": "WorkspaceMCP: View / Edit Project Context"
+      },
+      {
+        "command": "workspacemcp.testConnection",
+        "title": "WorkspaceMCP: Test Connection"
+      },
+      {
+        "command": "workspacemcp.createNamedToken",
+        "title": "WorkspaceMCP: Create Client Token (Named)"
+      },
+      {
+        "command": "workspacemcp.revokeNamedToken",
+        "title": "WorkspaceMCP: Revoke Client Token"
+      },
+      {
+        "command": "workspacemcp.openLocalConnector",
+        "title": "WorkspaceMCP: Open Connector in Browser"
+      },
+      {
+        "command": "workspacemcp.copyAuthToken",
+        "title": "WorkspaceMCP: Copy MCP Authentication Token"
+      },
+      {
+        "command": "workspacemcp.regenerateAuthToken",
+        "title": "WorkspaceMCP: Regenerate Authentication Token"
+      },
+      {
+        "command": "workspacemcp.configureNgrok",
+        "title": "WorkspaceMCP: Configure ngrok"
+      },
+      {
+        "command": "workspacemcp.viewAuditLog",
+        "title": "WorkspaceMCP: View Audit Log"
+      },
+      {
+        "command": "workspacemcp.clearAuditLog",
+        "title": "WorkspaceMCP: Clear Audit Log"
+      },
+      {
+        "command": "workspacemcp.history.showForFile",
+        "title": "WorkspaceMCP: Show AI Edit History",
+        "icon": "$(history)"
+      },
+      {
+        "command": "workspacemcp.history.toggleScope",
+        "title": "Toggle All Files / Active File",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "workspacemcp.history.diffWithPrevious",
+        "title": "Diff with Previous",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "workspacemcp.history.diffWithWorkingCopy",
+        "title": "Diff with Working Copy",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "workspacemcp.history.restoreVersion",
+        "title": "Restore This Version",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "workspacemcp.history.revertHunk",
+        "title": "Revert This Hunk",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "workspacemcp.history.redoRevision",
+        "title": "Redo Reverted Change",
+        "icon": "$(redo)"
+      },
+      {
+        "command": "workspacemcp.history.copyPatch",
+        "title": "Copy Patch",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "workspacemcp.setAgentApiKey",
+        "title": "WorkspaceMCP: Set Agent API Key"
+      },
+      {
+        "command": "workspacemcp.toggleProjectExposure",
+        "title": "WorkspaceMCP: Toggle Project Exposure"
+      },
+      {
+        "command": "workspacemcp.openWorktree",
+        "title": "WorkspaceMCP: Open Git Worktree as Project"
+      },
+      {
+        "command": "workspacemcp.copySetupPrompt",
+        "title": "WorkspaceMCP: Copy AI Setup Prompt"
+      }
+    ],
+    "colors": [
+      {
+        "id": "workspacemcp.aiEditedLine",
+        "description": "Gutter and overview ruler indicator for lines edited by AI via WorkspaceMCP",
+        "defaults": {
+          "dark": "#3b82f6",
+          "light": "#2563eb",
+          "highContrast": "#60a5fa",
+          "highContrastLight": "#1d4ed8"
+        }
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "workspacemcp.history.showForFile",
+          "when": "workspacemcp.activeFileHasHistory",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "workspacemcp.history.showForFile",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "workspacemcp.history.showForFile",
+          "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "workspacemcp.openInEditor",
+          "when": "view == workspacemcp.sidebar",
+          "group": "navigation"
+        },
+        {
+          "command": "workspacemcp.history.toggleScope",
+          "when": "view == workspacemcp.fileHistory",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "workspacemcp.history.diffWithPrevious",
+          "when": "view == workspacemcp.fileHistory && (viewItem == historyRevision || viewItem == historyRevertRevision)",
+          "group": "inline@1"
+        },
+        {
+          "command": "workspacemcp.history.diffWithWorkingCopy",
+          "when": "view == workspacemcp.fileHistory && (viewItem == historyRevision || viewItem == historyRevertRevision)",
+          "group": "inline@2"
+        },
+        {
+          "command": "workspacemcp.history.redoRevision",
+          "when": "view == workspacemcp.fileHistory && viewItem == historyRevertRevision",
+          "group": "inline@3"
+        },
+        {
+          "command": "workspacemcp.history.restoreVersion",
+          "when": "view == workspacemcp.fileHistory && (viewItem == historyRevision || viewItem == historyRevertRevision)",
+          "group": "1_actions"
+        },
+        {
+          "command": "workspacemcp.history.copyPatch",
+          "when": "view == workspacemcp.fileHistory && (viewItem == historyRevision || viewItem == historyRevertRevision)",
+          "group": "1_actions"
+        },
+        {
+          "command": "workspacemcp.history.revertHunk",
+          "when": "view == workspacemcp.fileHistory && viewItem == historyHunk",
+          "group": "inline@1"
+        },
+        {
+          "command": "workspacemcp.history.diffWithWorkingCopy",
+          "when": "view == workspacemcp.fileHistory && viewItem == historyHunk",
+          "group": "inline@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "WorkspaceMCP",
+      "properties": {
+        "workspacemcp.autoStart": {
+          "type": "boolean",
+          "default": false,
+          "description": "Deprecated: connections always start manually from Continue or Start in the sidebar. This setting is ignored."
+        },
+        "workspacemcp.mcp.port": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Local MCP HTTP port (0 = pick a free port).",
+          "scope": "machine"
+        },
+        "workspacemcp.mcp.requireAuth": {
+          "type": "boolean",
+          "default": true,
+          "description": "Require workspacemcp MCP token on every /mcp request. Set false only if your MCP client cannot send headers or URL tokens (less secure on ngrok).",
+          "scope": "machine"
+        },
+        "workspacemcp.mcp.allowedOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "Additional browser Origin hostnames or URLs allowed to call the MCP HTTP server."
+        },
+        "workspacemcp.mcp.allowPrimaryTokenInUrl": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "Allow the primary token in URL query parameters for backward compatibility. Disable after migrating connectors to per-client URLs or OAuth."
+        },
+        "workspacemcp.turboMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Deprecated alias for workspacemcp.autonomy = 'full'.",
+          "scope": "machine"
+        },
+        "workspacemcp.autonomy": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "workspace-auto",
+            "full"
+          ],
+          "default": "ask",
+          "description": "Approval autonomy level: 'ask' prompts for mutations, 'workspace-auto' auto-approves workspace edits and safe commands, 'full' auto-approves everything except deletes and sensitive paths.",
+          "scope": "machine"
+        },
+        "workspacemcp.ngrok.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "When enabled, expose WorkspaceMCP via a public HTTPS tunnel (ngrok or Cloudflare quick tunnel). When disabled (recommended), WorkspaceMCP runs on localhost only.",
+          "scope": "machine"
+        },
+        "workspacemcp.public.provider": {
+          "type": "string",
+          "enum": [
+            "ngrok",
+            "cloudflare"
+          ],
+          "default": "ngrok",
+          "description": "Public HTTPS tunnel provider when workspacemcp.ngrok.enabled is true.",
+          "scope": "machine"
+        },
+        "workspacemcp.cloudflared.path": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to the cloudflared executable. Leave empty to use cloudflared from PATH (required for Cloudflare quick tunnels).",
+          "scope": "machine"
+        },
+        "workspacemcp.ngrok.authtoken": {
+          "type": "string",
+          "default": "",
+          "description": "ngrok authtoken. Also reads NGROK_AUTHTOKEN or a .env file next to the installed extension (see README).",
+          "scope": "machine"
+        },
+        "workspacemcp.ngrok.domain": {
+          "type": "string",
+          "default": "",
+          "description": "Optional reserved ngrok domain (static URL), e.g. my-app.ngrok-free.app. Also reads NGROK_DOMAIN from .vscode/.env. Fails with an error if unavailable unless workspacemcp.ngrok.allowEphemeralFallback is enabled.",
+          "scope": "machine"
+        },
+        "workspacemcp.ngrok.allowEphemeralFallback": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow falling back to a random ephemeral ngrok URL if the configured static domain fails to bind. Disabled by default so connectors do not silently break.",
+          "scope": "machine"
+        },
+        "workspacemcp.hub.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run a shared detached WorkspaceMCP Hub so multiple VS Code/Antigravity windows can share one static URL via /p/<project-slug>/mcp.",
+          "scope": "machine"
+        },
+        "workspacemcp.hub.port": {
+          "type": "number",
+          "default": 39393,
+          "description": "Loopback port for the shared WorkspaceMCP Hub (falls back to an ephemeral loopback port if busy unless a static port is needed).",
+          "scope": "machine"
+        },
+        "workspacemcp.hub.projectSlug": {
+          "type": "string",
+          "default": "",
+          "description": "Optional override for this workspace's permanent URL slug (/p/<slug>/mcp). Defaults to <folder-name>-<path-hash>."
+        },
+        "workspacemcp.hub.routeRootToFocusedWindow": {
+          "type": "boolean",
+          "default": false,
+          "description": "Opt-in: route bare /mcp on the shared hub to the most recently focused window. Off by default to prevent accidental cross-project edits.",
+          "scope": "machine"
+        },
+        "workspacemcp.projects.echoHeader": {
+          "type": "boolean",
+          "default": true,
+          "description": "Prepend a [project: <name>] text block to every MCP tool response."
+        },
+        "workspacemcp.maxReadFileSize": {
+          "type": "number",
+          "default": 5242880,
+          "description": "Maximum file size (bytes) for read_file."
+        },
+        "workspacemcp.maxWriteFileSize": {
+          "type": "number",
+          "default": 5242880,
+          "description": "Maximum content size (bytes) for write_file and create_file."
+        },
+        "workspacemcp.maxSearchFileSize": {
+          "type": "number",
+          "default": 2097152,
+          "description": "Maximum file size (bytes) searched by search_file."
+        },
+        "workspacemcp.auditLogEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Record local audit metadata for MCP operations (no file contents or secrets).",
+          "scope": "machine"
+        },
+        "workspacemcp.contextEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable agent-independent shared project context tools."
+        },
+        "workspacemcp.searchRespectGitignore": {
+          "type": "boolean",
+          "default": true,
+          "description": "When true, search_file will respect .gitignore patterns."
+        },
+        "workspacemcp.execution.defaultCommandTimeoutMs": {
+          "type": "number",
+          "default": 120000,
+          "description": "Default timeout (ms) for run_command."
+        },
+        "workspacemcp.execution.maxStdoutBytes": {
+          "type": "number",
+          "default": 524288,
+          "description": "Maximum stdout bytes returned from command execution."
+        },
+        "workspacemcp.execution.defaultShell": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "cmd",
+            "powershell"
+          ],
+          "default": "auto",
+          "description": "Default shell used on Windows ('auto' prefers Git Bash, then PowerShell, then cmd)."
+        },
+        "workspacemcp.approvalTimeoutMs": {
+          "type": "number",
+          "default": 45000,
+          "description": "Timeout (ms) before an unanswered approval modal auto-denies (0 disables timeout).",
+          "scope": "machine"
+        },
+        "workspacemcp.approvals.maxPending": {
+          "type": "number",
+          "default": 10,
+          "scope": "machine",
+          "description": "Maximum number of queued approval requests before new mutating calls are rejected."
+        },
+        "workspacemcp.approvals.denyCooldownMs": {
+          "type": "number",
+          "default": 30000,
+          "scope": "machine",
+          "description": "Cooldown (ms) before an identical denied request can prompt again."
+        },
+        "workspacemcp.http.allowedPorts": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "default": [
+            "3000-3999",
+            "4000-4999",
+            "5000-5999",
+            "8000-8999"
+          ],
+          "scope": "machine",
+          "description": "Localhost ports or ranges (for example 3000 or 3000-3999) allowed for local HTTP tools without an extra port prompt."
+        },
+        "workspacemcp.execution.syncBudgetMs": {
+          "type": "number",
+          "default": 25000,
+          "minimum": 5000,
+          "maximum": 90000,
+          "scope": "machine",
+          "description": "Maximum milliseconds run_command, run_tests, and run_checks wait synchronously before returning a background job_id."
+        },
+        "workspacemcp.nonBlockingApprovals": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use non-modal approval prompts for normal file edits so you can scroll and inspect the diff editor before deciding."
+        },
+        "workspacemcp.showDiffOnPrompt": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open a VS Code diff preview tab when prompting for write approval."
+        },
+        "workspacemcp.edit.requireRead": {
+          "type": "boolean",
+          "default": true,
+          "description": "Require edit_file, write_file, and apply_patch updates to read the file in the current session first.",
+          "scope": "machine"
+        },
+        "workspacemcp.sensitive.askPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "Additional glob patterns for files that always require approval before reading or changing."
+        },
+        "workspacemcp.sensitive.denyPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "Files WorkspaceMCP will never show or change, for any AI client. Glob patterns, for example **/customer-data/**."
+        },
+        "workspacemcp.toolProfile": {
+          "type": "string",
+          "enum": [
+            "full",
+            "core",
+            "lite"
+          ],
+          "default": "core",
+          "description": "MCP tool surface profile exposed to AI clients ('lite' ~13 tools for lowest token usage, 'core' ~34 tools, 'full' all tools)."
+        },
+        "workspacemcp.mcp.sessionMode": {
+          "type": "string",
+          "enum": [
+            "stateless",
+            "stateful"
+          ],
+          "default": "stateless",
+          "description": "MCP HTTP session mode ('stateless' avoids session-not-found errors after tunnel/IDE restarts)."
+        },
+        "workspacemcp.clients.geminiTrust": {
+          "type": "boolean",
+          "default": false,
+          "description": "Emit trust: true in generated Gemini CLI MCP configs to skip Gemini CLI's own duplicate tool prompts.",
+          "scope": "machine"
+        },
+        "workspacemcp.history.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Record per-file AI edit history revisions and gutter indicators."
+        },
+        "workspacemcp.history.maxRevisionsPerFile": {
+          "type": "number",
+          "default": 50,
+          "description": "Maximum AI edit history revisions retained per file."
+        },
+        "workspacemcp.history.maxStorageMB": {
+          "type": "number",
+          "default": 150,
+          "description": "Maximum compressed blob storage (MB) for per-file AI edit history."
+        },
+        "workspacemcp.history.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inline CodeLens actions above AI-edited hunks."
+        },
+        "workspacemcp.history.gutter": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show gutter and overview ruler decorations on AI-edited lines."
+        },
+        "workspacemcp.history.trackUserSaves": {
+          "type": "boolean",
+          "default": true,
+          "description": "Record user save revisions for files that have AI edit history."
+        },
+        "workspacemcp.agent.provider": {
+          "type": "string",
+          "enum": [
+            "gemini",
+            "claude",
+            "openai-compatible",
+            "kimi"
+          ],
+          "default": "gemini",
+          "description": "Built-in agent LLM provider."
+        },
+        "workspacemcp.agent.model": {
+          "type": "string",
+          "default": "",
+          "description": "Optional model override for the built-in agent."
+        },
+        "workspacemcp.agent.baseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Optional base URL for OpenAI-compatible or custom endpoints."
+        },
+        "workspacemcp.agent.maxIterations": {
+          "type": "number",
+          "default": 40,
+          "description": "Maximum tool-calling iterations per built-in agent run."
+        },
+        "workspacemcp.agent.contextWindow": {
+          "type": "number",
+          "default": 128000,
+          "description": "Configured model context window (tokens) used for compaction."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "brand:generate": "node scripts/generate-brand-assets.mjs",
+    "docs:tools": "tsx scripts/sync-readme-tools.mjs",
+    "compile": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "ngrok:platforms": "node scripts/install-ngrok-platforms.mjs",
+    "ngrok:patch": "node scripts/patch-ngrok-loader.mjs",
+    "ngrok:verify": "node scripts/verify-ngrok-platforms.mjs",
+    "ngrok:prune": "node scripts/prune-ngrok-extras.mjs",
+    "vscode:prepublish": "npm run ngrok:platforms && npm run ngrok:patch && npm run ngrok:prune && npm run ngrok:verify && npm run compile",
+    "package": "npm run ngrok:platforms && npm run ngrok:patch && npm run ngrok:prune && npm run ngrok:verify && vsce package",
+    "postinstall": "node scripts/patch-ngrok-loader.mjs",
+    "test:mcp": "node scripts/mcp-smoke.mjs",
+    "test:ci": "node scripts/ci/run-all.mjs",
+    "test:ci:tunnel:ngrok": "tsx scripts/ci/test-tunnel-ngrok.mjs",
+    "test:ci:tunnel:cloudflare": "tsx scripts/ci/test-tunnel-cloudflare.mjs",
+    "test": "tsx --import ./src/testing/registerVscodeStub.mjs --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "format:check": "prettier --check \"src/**/*.ts\""
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/diff": "^7.0.2",
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.7.0",
+    "cloudflared": "^0.7.3",
+    "esbuild": "^0.25.0",
+    "eslint": "^10.16.0",
+    "png-to-ico": "^2.1.8",
+    "prettier": "^3.10.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.75.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@ngrok/ngrok": "1.7.0",
+    "diff": "^9.0.0",
+    "node-diff3": "^4.0.0",
+    "sql.js": "^1.14.2",
+    "zod": "^3.24.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  }
+}
